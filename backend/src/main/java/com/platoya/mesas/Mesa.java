@@ -65,6 +65,19 @@ public class Mesa {
         fechaBaja = null;
     }
 
+    public void ocupar() {
+        exigirActiva();
+        estado = EstadoMesa.OCUPADA;
+    }
+
+    public void liberar() {
+        exigirActiva();
+        if (estado == EstadoMesa.LIBRE) {
+            throw new NegocioException(null, "La mesa ya está libre.");
+        }
+        estado = EstadoMesa.LIBRE;
+    }
+
     private void exigirActiva() {
         if (!estaActiva()) {
             throw new NegocioException(RN_BAJA_LOGICA, "La mesa está dada de baja. Reactivala para modificarla.");

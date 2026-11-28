@@ -1,18 +1,14 @@
 package com.platoya.mesas;
 
 import java.net.URI;
-import java.util.List;
-
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
-import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
@@ -26,12 +22,6 @@ public class MesaController {
 
     public MesaController(MesaService mesaService) {
         this.mesaService = mesaService;
-    }
-
-    @GetMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'MOZO')")
-    public List<MesaResponse> listar(@RequestParam(defaultValue = "false") boolean incluirBajas) {
-        return mesaService.listar(incluirBajas);
     }
 
     @PostMapping
