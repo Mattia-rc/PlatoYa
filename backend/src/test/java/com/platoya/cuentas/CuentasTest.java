@@ -159,6 +159,19 @@ class CuentasTest {
     }
 
     @Test
+    void anularCuentaPagadaConComandas_priorizaValidacionDeEstado() throws Exception {
+        Long cuenta = abrir(idMesa(1), "mozo");
+        Long mozo = jdbc.queryForObject("SELECT id FROM usuarios WHERE nombre_usuario='mozo'", Long.class);
+        jdbc.update("INSERT INTO comandas(cuenta_id, mozo_id, numero) VALUES (?, ?, 1)", cuenta, mozo);
+        jdbc.update("UPDATE cuentas SET estado='PAGADA', fecha_cierre=now() WHERE id=?", cuenta);
+
+        enviar(post("/cuentas/" + cuenta + "/anular"), token("admin"), Map.of("motivo", "Error"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.mensaje").value("Solo se puede anular una cuenta activa."))
+                .andExpect(jsonPath("$.codigo").doesNotExist());
+    }
+
+    @Test
     void liberarMesaSinCuentaActiva_laDejaLibre() throws Exception {
         Long mesa = idMesa(1);
         Long cuenta = abrir(mesa, "mozo");

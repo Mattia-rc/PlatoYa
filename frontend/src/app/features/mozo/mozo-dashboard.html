@@ -44,7 +44,7 @@
     <textarea pTextarea id="motivo" [(ngModel)]="motivoAnulacion" rows="4" maxlength="255" placeholder="Indicá por qué se anula la cuenta"></textarea>
     <div class="dialog-actions">
       <p-button label="Cancelar" severity="secondary" [outlined]="true" (onClick)="dialogoAnulacion.set(false)" />
-      <p-button label="Anular cuenta" icon="pi pi-ban" severity="danger" (onClick)="confirmarAnulacion()" />
+      <p-button label="Anular cuenta" icon="pi pi-ban" severity="danger" [disabled]="!motivoAnulacion.trim()" (onClick)="confirmarAnulacion()" />
     </div>
   </div>
 </p-dialog>

@@ -75,13 +75,17 @@ public class Cuenta {
     }
 
     public void anular(Usuario responsable, String motivo, OffsetDateTime fecha) {
-        if (!EstadoCuenta.ACTIVAS.contains(estado)) {
-            throw new NegocioException(null, "Solo se puede anular una cuenta activa.");
-        }
+        validarActivaParaAnular();
         estado = EstadoCuenta.ANULADA;
         anuladaPor = responsable;
         motivoAnulacion = motivo;
         fechaCierre = fecha;
+    }
+
+    public void validarActivaParaAnular() {
+        if (!EstadoCuenta.ACTIVAS.contains(estado)) {
+            throw new NegocioException(null, "Solo se puede anular una cuenta activa.");
+        }
     }
 
     public Long getId() { return id; }
