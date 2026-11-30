@@ -4,7 +4,7 @@ import { Observable } from 'rxjs';
 import { delay, of, throwError } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { LoginRequest, LoginResponse } from '../auth/auth.models';
-import { AbrirMesaRequest, CambiarEstadoItemRequest, Destino, ItemPreparacion, KpiMesas, KpiPreparacion, MesaResumen } from './api.models';
+import { AbrirMesaRequest, AnularCuentaRequest, CambiarEstadoItemRequest, Destino, ItemPreparacion, KpiMesas, KpiPreparacion, MesaResumen } from './api.models';
 
 @Injectable({ providedIn: 'root' })
 export class ApiService {
@@ -18,14 +18,14 @@ export class ApiService {
     { id: 4, nombre: 'Bruno Barra', usuario: 'barra', rol: 'BARRA' },
   ];
   private mockMesas: MesaResumen[] = [
-    { id: 1, numero: 1, capacidad: 2, estado: 'LIBRE' },
-    { id: 2, numero: 2, capacidad: 4, estado: 'OCUPADA', cuentaId: 101, estadoCuenta: 'ABIERTA' },
-    { id: 3, numero: 3, capacidad: 4, estado: 'LIBRE' },
-    { id: 4, numero: 4, capacidad: 6, estado: 'OCUPADA', cuentaId: 102, estadoCuenta: 'ABIERTA' },
-    { id: 5, numero: 5, capacidad: 2, estado: 'LIBRE' },
-    { id: 6, numero: 6, capacidad: 8, estado: 'LIBRE' },
-    { id: 7, numero: 7, capacidad: 4, estado: 'OCUPADA', cuentaId: 103, estadoCuenta: 'CUENTA_PEDIDA' },
-    { id: 8, numero: 8, capacidad: 4, estado: 'LIBRE' },
+    { id: 1, numero: 1, capacidad: 2, estado: 'LIBRE', fechaBaja: null, cuentaId: null, estadoCuenta: null },
+    { id: 2, numero: 2, capacidad: 4, estado: 'OCUPADA', fechaBaja: null, cuentaId: 101, estadoCuenta: 'ABIERTA' },
+    { id: 3, numero: 3, capacidad: 4, estado: 'LIBRE', fechaBaja: null, cuentaId: null, estadoCuenta: null },
+    { id: 4, numero: 4, capacidad: 6, estado: 'OCUPADA', fechaBaja: null, cuentaId: 102, estadoCuenta: 'ABIERTA' },
+    { id: 5, numero: 5, capacidad: 2, estado: 'LIBRE', fechaBaja: null, cuentaId: null, estadoCuenta: null },
+    { id: 6, numero: 6, capacidad: 8, estado: 'LIBRE', fechaBaja: null, cuentaId: null, estadoCuenta: null },
+    { id: 7, numero: 7, capacidad: 4, estado: 'OCUPADA', fechaBaja: null, cuentaId: 103, estadoCuenta: 'CUENTA_PEDIDA' },
+    { id: 8, numero: 8, capacidad: 4, estado: 'OCUPADA', fechaBaja: null, cuentaId: null, estadoCuenta: null },
   ];
   private mockItems: ItemPreparacion[] = [
     { id: 1, comandaId: 201, numeroComanda: 1, mesaNumero: 2, nombreProducto: 'Hamburguesa completa', cantidad: 2, observacion: 'Una sin cebolla', estado: 'PENDIENTE', destino: 'COCINA', fechaEnvio: new Date(Date.now() - 9 * 60000).toISOString() },
@@ -94,12 +94,45 @@ export class ApiService {
   abrirMesa(mesaId: number): Observable<MesaResumen> {
     if (environment.useMocks) {
       const mesa = this.mockMesas.find((item) => item.id === mesaId);
-      if (!mesa || mesa.estado === 'OCUPADA') return throwError(() => ({ status: 409, error: { mensaje: 'La mesa ya está ocupada.' } }));
+      if (!mesa || mesa.cuentaId) return throwError(() => ({ status: 409, error: { mensaje: 'La mesa ya tiene una cuenta activa.', codigo: 'RN-01' } }));
       const actualizada: MesaResumen = { ...mesa, estado: 'OCUPADA', cuentaId: 100 + mesaId, estadoCuenta: 'ABIERTA' };
       this.mockMesas = this.mockMesas.map((item) => item.id === mesaId ? actualizada : item);
       return of(structuredClone(actualizada)).pipe(delay(this.mockDelayMs));
     }
     return this.post<MesaResumen, AbrirMesaRequest>('cuentas', { mesaId });
+  }
+
+  pedirCuenta(cuentaId: number): Observable<MesaResumen> {
+    if (environment.useMocks) {
+      const mesa = this.mockMesas.find((item) => item.cuentaId === cuentaId);
+      if (!mesa || mesa.estadoCuenta !== 'ABIERTA') return throwError(() => ({ status: 409, error: { mensaje: 'Solo se puede solicitar una cuenta abierta.' } }));
+      const actualizada: MesaResumen = { ...mesa, estadoCuenta: 'CUENTA_PEDIDA' };
+      this.actualizarMesaMock(actualizada);
+      return of(structuredClone(actualizada)).pipe(delay(this.mockDelayMs));
+    }
+    return this.post<MesaResumen>(`cuentas/${cuentaId}/pedir`, {});
+  }
+
+  anularCuenta(cuentaId: number, motivo: string): Observable<MesaResumen> {
+    if (environment.useMocks) {
+      const mesa = this.mockMesas.find((item) => item.cuentaId === cuentaId);
+      if (!mesa) return throwError(() => ({ status: 404, error: { mensaje: 'La cuenta no existe.' } }));
+      const actualizada: MesaResumen = { ...mesa, cuentaId: null, estadoCuenta: null };
+      this.actualizarMesaMock(actualizada);
+      return of(structuredClone(actualizada)).pipe(delay(this.mockDelayMs));
+    }
+    return this.post<MesaResumen, AnularCuentaRequest>(`cuentas/${cuentaId}/anular`, { motivo });
+  }
+
+  liberarMesa(mesaId: number): Observable<MesaResumen> {
+    if (environment.useMocks) {
+      const mesa = this.mockMesas.find((item) => item.id === mesaId);
+      if (!mesa || mesa.cuentaId) return throwError(() => ({ status: 409, error: { mensaje: 'La mesa no se puede liberar.' } }));
+      const actualizada: MesaResumen = { ...mesa, estado: 'LIBRE' };
+      this.actualizarMesaMock(actualizada);
+      return of(structuredClone(actualizada)).pipe(delay(this.mockDelayMs));
+    }
+    return this.post<MesaResumen>(`mesas/${mesaId}/liberar`, {});
   }
 
   obtenerItemsPorSector(destino: Destino): Observable<ItemPreparacion[]> {
@@ -139,5 +172,9 @@ export class ApiService {
   private url(endpoint: string): string {
     const cleanEndpoint = endpoint.replace(/^\/+/, '');
     return `${this.baseUrl}/${cleanEndpoint}`;
+  }
+
+  private actualizarMesaMock(actualizada: MesaResumen): void {
+    this.mockMesas = this.mockMesas.map((mesa) => mesa.id === actualizada.id ? actualizada : mesa);
   }
 }

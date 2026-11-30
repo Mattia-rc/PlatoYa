@@ -17,4 +17,20 @@ describe('ApiService en modo mock', () => {
     expect(response.usuario.rol).toBe('ADMIN');
     expect(response.token).toBe('mock-token-admin');
   });
+
+  it('recorre apertura, pedido, anulación y liberación de una mesa en mocks', async () => {
+    const abierta = await firstValueFrom(service.abrirMesa(1));
+    expect(abierta.estado).toBe('OCUPADA');
+    expect(abierta.estadoCuenta).toBe('ABIERTA');
+
+    const pedida = await firstValueFrom(service.pedirCuenta(abierta.cuentaId!));
+    expect(pedida.estadoCuenta).toBe('CUENTA_PEDIDA');
+
+    const anulada = await firstValueFrom(service.anularCuenta(abierta.cuentaId!, 'Apertura por error'));
+    expect(anulada.cuentaId).toBeNull();
+    expect(anulada.estado).toBe('OCUPADA');
+
+    const liberada = await firstValueFrom(service.liberarMesa(1));
+    expect(liberada.estado).toBe('LIBRE');
+  });
 });

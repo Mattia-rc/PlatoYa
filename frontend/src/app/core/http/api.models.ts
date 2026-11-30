@@ -5,17 +5,11 @@ export type EstadoMesa = 'LIBRE' | 'OCUPADA';
 export type EstadoItem = 'PENDIENTE' | 'EN_PREPARACION' | 'LISTO' | 'ENTREGADO' | 'ANULADO';
 export type Destino = 'COCINA' | 'BARRA';
 
-export interface MesaResumen {
-  id: number;
-  numero: number;
-  capacidad: number;
-  estado: EstadoMesa;
-  cuentaId?: number;
-  estadoCuenta?: 'ABIERTA' | 'CUENTA_PEDIDA' | 'PAGADA' | 'ANULADA';
-  fechaBaja?: string | null;
-}
-
 export interface MesaAdministracion { id: number; numero: number; capacidad: number; estado: EstadoMesa; fechaBaja: string | null; }
+export interface MesaResumen extends MesaAdministracion {
+  cuentaId: number | null;
+  estadoCuenta: 'ABIERTA' | 'CUENTA_PEDIDA' | null;
+}
 export interface MesaRequest { numero: number; capacidad: number; }
 
 export interface KpiMesas {
@@ -50,6 +44,7 @@ export interface KpiPreparacion {
 }
 
 export interface AbrirMesaRequest { mesaId: number; }
+export interface AnularCuentaRequest { motivo: string; }
 export interface CambiarEstadoItemRequest { estado: EstadoItem; }
 export interface Usuario { id: number; nombre: string; usuario: string; rol: UserRole; fechaBaja: string | null; }
 export interface UsuarioAltaRequest { nombre: string; usuario: string; contrasena: string; rol: UserRole; }
