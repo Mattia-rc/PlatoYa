@@ -100,6 +100,7 @@ Necesita Docker corriendo: `MigracionesTest`, `auth.AutenticacionTest` y `usuari
 | `usuarios.UsuariosTest` | ABM de usuarios: alta con login posterior, validaciones (formato del usuario, recorte, campos obligatorios, rol inexistente), usuario repetido, listado, modificación con y sin contraseña, baja lógica y reactivación (RN-23), auto-baja y cambio del propio rol, 404, 403 por rol y 401 sin token. |
 | `mesas.MesasTest` | ABM de mesas: alta, validaciones, número repetido, listado con filtro de bajas, modificación, baja lógica y reactivación (RN-23), bloqueo de baja para mesas ocupadas, consulta para MOZO, escrituras solo para ADMIN, 404, 403 y 401. |
 | `catalogo.CatalogoTest` | ABM de categorías y productos, destino efectivo heredado (RN-13), baja lógica (RN-23), catálogo disponible para MOZO, validaciones y permisos. |
+| `cuentas.CuentasTest` | Atención de mesas y cuentas: listado por rol, KPIs, apertura y cuenta activa única (RN-01), solicitud, anulación sin comandas (RN-08), liberación manual (RN-06), baja lógica (RN-23), permisos, validaciones y auditoría. |
 | `auth.JwtConfigTest` | `JWT_SECRET` ausente o de menos de 32 bytes. |
 | `common.GlobalExceptionHandlerTest` | Formato y códigos de error (400, 404, 409, 500), incluido el 400 con el detalle del campo cuando el body trae un valor con formato inválido, como un enum inexistente. |
 | `common.CorsConfigTest` | CORS: acepta el origen del front y rechaza otros. |

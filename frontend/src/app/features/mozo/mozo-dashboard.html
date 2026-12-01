@@ -19,13 +19,32 @@
       <article class="table-card" [class.occupied]="mesa.estado === 'OCUPADA'">
         <div class="table-top"><span class="table-number">{{ mesa.numero }}</span><p-tag [value]="mesa.estado === 'LIBRE' ? 'Libre' : 'Ocupada'" [severity]="mesa.estado === 'LIBRE' ? 'success' : 'warn'" /></div>
         <div><h2>Mesa {{ mesa.numero }}</h2><p><i class="pi pi-users"></i> Hasta {{ mesa.capacidad }} personas</p></div>
-        @if (mesa.estado === 'LIBRE') {
-          <p-button label="Abrir mesa" icon="pi pi-plus" [loading]="mesaProcesando() === mesa.id" (onClick)="abrirMesa(mesa)" />
+        @if (!mesa.cuentaId) {
+          @if (mesa.estado === 'OCUPADA') { <div class="account"><span>Mesa ocupada</span><strong>Sin cuenta activa</strong></div> }
+          <div class="card-actions">
+            <p-button [label]="mesa.estado === 'LIBRE' ? 'Abrir mesa' : 'Abrir cuenta nueva'" icon="pi pi-plus" [loading]="mesaProcesando() === mesa.id" (onClick)="abrirMesa(mesa)" />
+            @if (mesa.estado === 'OCUPADA') { <p-button label="Liberar" icon="pi pi-unlock" severity="secondary" [outlined]="true" [loading]="mesaProcesando() === mesa.id" (onClick)="liberarMesa(mesa)" /> }
+          </div>
         } @else {
-          <div class="account"><span>Cuenta activa</span><strong>#{{ mesa.cuentaId ?? '—' }}</strong></div>
-          <p-button label="Ver comanda" icon="pi pi-arrow-right" iconPos="right" severity="secondary" [outlined]="true" />
+          <div class="account"><span>Cuenta {{ mesa.estadoCuenta === 'CUENTA_PEDIDA' ? 'pedida' : 'activa' }}</span><strong>#{{ mesa.cuentaId }}</strong></div>
+          <div class="card-actions">
+            @if (mesa.estadoCuenta === 'ABIERTA') { <p-button label="Pedir cuenta" icon="pi pi-receipt" [loading]="mesaProcesando() === mesa.id" (onClick)="pedirCuenta(mesa)" /> }
+            @if (auth.currentUser()?.rol === 'ADMIN') { <p-button label="Anular" icon="pi pi-ban" severity="danger" [outlined]="true" [disabled]="mesaProcesando() === mesa.id" (onClick)="abrirAnulacion(mesa)" /> }
+          </div>
         }
       </article>
     }
   </div>
 }
+
+<p-dialog header="Anular cuenta" [visible]="dialogoAnulacion()" (visibleChange)="dialogoAnulacion.set($event)" [modal]="true" [draggable]="false" [style]="{ width: '28rem' }">
+  <div class="cancel-form">
+    <p>La mesa seguirá ocupada y después podrá liberarse manualmente.</p>
+    <label for="motivo">Motivo</label>
+    <textarea pTextarea id="motivo" [(ngModel)]="motivoAnulacion" rows="4" maxlength="255" placeholder="Indicá por qué se anula la cuenta"></textarea>
+    <div class="dialog-actions">
+      <p-button label="Cancelar" severity="secondary" [outlined]="true" (onClick)="dialogoAnulacion.set(false)" />
+      <p-button label="Anular cuenta" icon="pi pi-ban" severity="danger" [disabled]="!motivoAnulacion.trim()" (onClick)="confirmarAnulacion()" />
+    </div>
+  </div>
+</p-dialog>
