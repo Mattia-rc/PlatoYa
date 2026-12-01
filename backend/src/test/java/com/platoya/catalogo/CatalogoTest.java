@@ -110,6 +110,21 @@ class CatalogoTest {
     }
 
     @Test
+    void registrosDadosDeBajaNoSeModificanYProductoNoSeReactivaSinCategoriaActiva() throws Exception {
+        String admin = token("admin");
+
+        enviar(delete("/categorias/1"), admin, null).andExpect(status().isNoContent());
+        enviar(put("/categorias/1"), admin, Map.of("nombre", "Bebidas frías", "destino", "BARRA"))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.codigo").value("RN-23"));
+
+        enviar(delete("/productos/1"), admin, null).andExpect(status().isNoContent());
+        enviar(put("/productos/1"), admin, producto("Cerveza", 7000, null, 2))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.codigo").value("RN-23"));
+        enviar(post("/productos/1/reactivar"), admin, null)
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.codigo").value("RN-23"));
+    }
+
+    @Test
     void validacionesProducto() throws Exception {
         enviar(post("/productos"), token("admin"), Map.of("categoriaId", 1, "nombre", " ", "precio", -1))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.detalles.nombre").exists())
