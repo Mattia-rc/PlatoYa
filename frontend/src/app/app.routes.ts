@@ -11,6 +11,7 @@ export const routes: Routes = [
       { path: 'barra', canActivate: [roleGuard(['BARRA'])], loadComponent: () => import('./features/sector/sector-dashboard').then((m) => m.SectorDashboard), data: { sector: 'BARRA' } },
       { path: 'usuarios', canActivate: [roleGuard(['ADMIN'])], loadComponent: () => import('./features/usuarios/usuarios-page').then((m) => m.UsuariosPage) },
       { path: 'mesas-admin', canActivate: [roleGuard(['ADMIN'])], loadComponent: () => import('./features/mesas-admin/mesas-admin-page').then((m) => m.MesasAdminPage) },
+      { path: 'catalogo', canActivate: [roleGuard(['ADMIN'])], loadComponent: () => import('./features/catalogo/catalogo-page').then((m) => m.CatalogoPage) },
       { path: '', pathMatch: 'full', redirectTo: 'mozo' },
     ],
   },

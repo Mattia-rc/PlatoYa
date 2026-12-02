@@ -12,6 +12,20 @@ export interface MesaResumen extends MesaAdministracion {
 }
 export interface MesaRequest { numero: number; capacidad: number; }
 
+export interface Categoria { id: number; nombre: string; destino: Destino; fechaBaja: string | null; }
+export interface CategoriaRequest { nombre: string; destino: Destino; }
+export interface Producto {
+  id: number;
+  nombre: string;
+  precio: number;
+  destino: Destino;
+  destinoPropio: Destino | null;
+  categoriaId: number;
+  categoriaNombre: string;
+  fechaBaja: string | null;
+}
+export interface ProductoRequest { categoriaId: number; nombre: string; precio: number; destino: Destino | null; }
+
 export interface KpiMesas {
   totalMesas: number;
   mesasLibres: number;
