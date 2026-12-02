@@ -44,7 +44,9 @@ export class CatalogoPage {
   protected readonly productoEditando = signal<Producto | null>(null);
   protected readonly categoriasActivas = computed(() => this.categorias().filter((c) => !c.fechaBaja));
   protected readonly categoriasVisibles = computed(() => this.filtro() === 'activos' ? this.categoriasActivas() : this.categorias());
-  protected readonly productosVisibles = computed(() => this.filtro() === 'activos' ? this.productos().filter((p) => !p.fechaBaja) : this.productos());
+  protected readonly productosVisibles = computed(() => this.filtro() === 'activos'
+    ? this.productos().filter((producto) => !producto.fechaBaja && this.categoriaActiva(producto))
+    : this.productos());
   protected readonly formCategoria = this.fb.nonNullable.group({ nombre: ['', [Validators.required, Validators.maxLength(80)]], destino: [null as Destino | null, Validators.required] });
   protected readonly formProducto = this.fb.group({ categoriaId: [null as number | null, Validators.required], nombre: ['', [Validators.required, Validators.maxLength(120)]], precio: [0, [Validators.required, Validators.min(0)]], destino: [null as Destino | null] });
 
@@ -74,6 +76,15 @@ export class CatalogoPage {
     this.confirmacion.confirm({ header: 'Dar de baja', message: `¿Dar de baja ${tipo === 'categoría' ? 'la categoría' : 'el producto'} “${item.nombre}”?`, icon: 'pi pi-exclamation-triangle', acceptLabel: 'Aceptar', rejectLabel: 'Cancelar', rejectButtonProps: { severity: 'secondary', outlined: true }, acceptButtonProps: { severity: 'danger' }, accept: () => this.ejecutar(tipo === 'categoría' ? this.servicio.bajaCategoria(item.id) : this.servicio.bajaProducto(item.id)) });
   }
   protected reactivar(tipo: 'categoría' | 'producto', id: number): void { this.ejecutar(tipo === 'categoría' ? this.servicio.reactivarCategoria(id) : this.servicio.reactivarProducto(id)); }
+
+  protected categoriaActiva(producto: Producto): boolean {
+    return this.categorias().some((categoria) => categoria.id === producto.categoriaId && !categoria.fechaBaja);
+  }
+
+  protected estadoProducto(producto: Producto): string {
+    if (producto.fechaBaja) return 'Dado de baja';
+    return this.categoriaActiva(producto) ? 'Activo' : 'Categoría dada de baja';
+  }
 
   private abrir(tipo: TipoDialogo): void { this.errorDialogo.set(''); this.dialogo.set(tipo); }
   private guardar(operacion: Observable<unknown>): void {
