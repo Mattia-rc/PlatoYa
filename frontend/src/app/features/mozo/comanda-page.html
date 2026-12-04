@@ -1,0 +1,73 @@
+<section class="page-header">
+  <div>
+    <p class="eyebrow">COMANDA</p>
+    <h1>Cargar comanda · {{ mesaNumero ? 'Mesa ' + mesaNumero : 'Cuenta #' + cuentaId }}</h1>
+    <p>Agregá los productos que pidió la mesa y enviá la comanda a cocina y barra.</p>
+  </div>
+  <a routerLink="/mozo" class="volver"><i class="pi pi-arrow-left"></i> Volver a mesas</a>
+</section>
+
+<div class="layout">
+  <section class="panel" aria-label="Carta">
+    <h2>Carta</h2>
+    @if (cargando()) {
+      <div class="center"><p-progress-spinner ariaLabel="Cargando productos" /></div>
+    } @else if (errorCarga()) {
+      <div class="empty">
+        <i class="pi pi-exclamation-circle"></i>
+        <p>No se pudo cargar la carta.</p>
+        <p-button label="Reintentar" icon="pi pi-refresh" [outlined]="true" (onClick)="cargarProductos()" />
+      </div>
+    } @else if (!productos().length) {
+      <div class="empty"><i class="pi pi-inbox"></i><p>No hay productos disponibles en la carta.</p></div>
+    } @else {
+      @for (categoria of categorias(); track categoria.nombre) {
+        <h3>{{ categoria.nombre }}</h3>
+        <ul class="carta">
+          @for (producto of categoria.productos; track producto.id) {
+            <li>
+              <div><strong>{{ producto.nombre }}</strong><span>{{ producto.precio | currency }}</span></div>
+              <p-button label="Agregar" icon="pi pi-plus" size="small" [outlined]="true" [disabled]="cuentaCerrada()" (onClick)="agregar(producto)" />
+            </li>
+          }
+        </ul>
+      }
+    }
+  </section>
+
+  <section class="panel" aria-label="Comanda">
+    <h2>Comanda</h2>
+    @if (error(); as falla) {
+      <div class="error-banner">
+        <i class="pi pi-exclamation-circle"></i>{{ falla.mensaje }}
+        @if (falla.detalles.length) { <ul>@for (detalle of falla.detalles; track $index) { <li>{{ detalle }}</li> }</ul> }
+      </div>
+    }
+    @if (!lineas().length) {
+      <div class="empty"><i class="pi pi-list"></i><p>Todavía no agregaste productos.</p></div>
+    } @else {
+      <ul class="lineas">
+        @for (linea of lineas(); track linea.clave) {
+          <li [class.no-disponible]="noDisponibles().has(linea.producto.id)">
+            <div class="linea-top">
+              <strong>{{ linea.producto.nombre }}</strong>
+              @if (noDisponibles().has(linea.producto.id)) { <p-tag value="No disponible" severity="danger" /> }
+              <span class="subtotal">{{ subtotal(linea) | currency }}</span>
+            </div>
+            <div class="linea-campos">
+              <p-inputnumber [ngModel]="linea.cantidad" (ngModelChange)="cambiar(linea, { cantidad: $event })" [showButtons]="true" [min]="1" [maxFractionDigits]="0" [useGrouping]="false" [inputId]="'cantidad-' + linea.clave" ariaLabel="Cantidad" inputStyleClass="cantidad" />
+              <input pInputText [ngModel]="linea.observacion" (ngModelChange)="cambiar(linea, { observacion: $event })" maxlength="255" placeholder="Observación (opcional)" aria-label="Observación" />
+              <p-button icon="pi pi-trash" severity="danger" [text]="true" ariaLabel="Quitar" label="Quitar" (onClick)="quitar(linea)" />
+            </div>
+          </li>
+        }
+      </ul>
+    }
+    <div class="total"><span>Total</span><strong>{{ total() | currency }}</strong></div>
+    @if (cuentaCerrada()) {
+      <p-button label="Volver a mesas" icon="pi pi-arrow-left" routerLink="/mozo" styleClass="w-full" />
+    } @else {
+      <p-button label="Enviar comanda" icon="pi pi-send" [disabled]="!puedeEnviar()" [loading]="enviando()" (onClick)="enviar()" styleClass="w-full" />
+    }
+  </section>
+</div>
