@@ -14,7 +14,9 @@ interface Linea { clave: number; producto: Producto; cantidad: number | null; ob
 interface ErrorEnvio { mensaje: string; detalles: string[]; }
 interface ErrorApi { status: number; error?: ApiError; }
 
-const MENSAJE_CUENTA_ANULADA = 'No se pueden cargar comandas en una cuenta anulada.';
+// El back responde 409 sin código tanto para la cuenta anulada como para el choque de numeración: solo el texto
+// los distingue. Tiene que coincidir con el de Cuenta.registrarConsumo().
+const MENSAJE_CUENTA_ANULADA ='No se pueden cargar comandas en una cuenta anulada.';
 
 @Component({
   selector: 'app-comanda-page', standalone: true,
@@ -121,6 +123,10 @@ export class ComandaPage {
         this.productos.set(productos);
         this.noDisponibles.set(new Set(this.lineas().map((linea) => linea.producto.id).filter((id) => !vigentes.has(id))));
       },
+      error: () => this.error.update((actual) => actual && {
+        ...actual,
+        detalles: [...actual.detalles, 'No se pudo actualizar la carta para marcar los productos no disponibles. Recargá la pantalla.'],
+      }),
     });
   }
 
