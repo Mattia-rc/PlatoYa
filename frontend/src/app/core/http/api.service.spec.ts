@@ -33,4 +33,14 @@ describe('ApiService en modo mock', () => {
     const liberada = await firstValueFrom(service.liberarMesa(1));
     expect(liberada.estado).toBe('LIBRE');
   });
+
+  it('respeta las transiciones de preparación y registra sus fechas en mocks', async () => {
+    const iniciada = await firstValueFrom(service.cambiarEstadoItem(1, 'EN_PREPARACION'));
+    expect(iniciada.estado).toBe('EN_PREPARACION');
+    expect(iniciada.fechaPreparacion).not.toBeNull();
+
+    const lista = await firstValueFrom(service.cambiarEstadoItem(1, 'LISTO'));
+    expect(lista.estado).toBe('LISTO');
+    expect(lista.fechaListo).not.toBeNull();
+  });
 });

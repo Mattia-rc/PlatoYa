@@ -41,11 +41,14 @@ export interface ItemPreparacion {
   numeroComanda: number;
   mesaNumero: number;
   nombreProducto: string;
+  precioUnitario: number;
   cantidad: number;
-  observacion?: string;
+  observacion: string | null;
   estado: EstadoItem;
   destino: Destino;
   fechaEnvio: string;
+  fechaPreparacion: string | null;
+  fechaListo: string | null;
 }
 
 export interface KpiPreparacion {
@@ -81,7 +84,7 @@ export interface ComandaResponse {
 
 export interface AbrirMesaRequest { mesaId: number; }
 export interface AnularCuentaRequest { motivo: string; }
-export interface CambiarEstadoItemRequest { estado: EstadoItem; }
+export interface CambiarEstadoItemRequest { estado: 'EN_PREPARACION' | 'LISTO'; }
 export interface Usuario { id: number; nombre: string; usuario: string; rol: UserRole; fechaBaja: string | null; }
 export interface UsuarioAltaRequest { nombre: string; usuario: string; contrasena: string; rol: UserRole; }
 export interface UsuarioModificacionRequest { nombre: string; rol: UserRole; contrasena?: string; }
