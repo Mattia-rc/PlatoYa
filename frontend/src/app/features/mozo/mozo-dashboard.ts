@@ -33,7 +33,11 @@ export class MozoDashboard {
   protected readonly aviso = signal<ComandaEnviada | null>(
     inject(Router).getCurrentNavigation()?.extras.state?.['comandaEnviada'] ?? null);
 
-  constructor() { this.iniciarPolling(); }
+  constructor() {
+    // El Router restaura el state del historial con F5 y con Atrás: se borra para que el aviso no reaparezca.
+    if (this.aviso()) history.replaceState({ ...history.state, comandaEnviada: null }, '');
+    this.iniciarPolling();
+  }
 
   protected abrirMesa(mesa: MesaResumen): void {
     this.mesaProcesando.set(mesa.id);
