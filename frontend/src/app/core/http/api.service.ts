@@ -194,13 +194,16 @@ export class ApiService {
   obtenerKpisPreparacion(destino: Destino): Observable<KpiPreparacion> {
     if (environment.useMocks) {
       const items = this.mockItems.filter((item) => item.destino === destino);
+      const duraciones = items
+        .filter((item) => item.fechaPreparacion && item.fechaListo)
+        .map((item) => (new Date(item.fechaListo!).getTime() - new Date(item.fechaPreparacion!).getTime()) / 60000);
       return of({
-        totalItems: items.length,
+        totalItems: items.filter((item) => item.estado !== 'ANULADO').length,
         pendientes: items.filter((item) => item.estado === 'PENDIENTE').length,
         enPreparacion: items.filter((item) => item.estado === 'EN_PREPARACION').length,
         listos: items.filter((item) => item.estado === 'LISTO').length,
         anulados: items.filter((item) => item.estado === 'ANULADO').length,
-        tiempoPromedioMinutos: destino === 'COCINA' ? 14 : 6,
+        tiempoPromedioMinutos: duraciones.length ? Math.round(duraciones.reduce((total, minutos) => total + minutos, 0) / duraciones.length) : 0,
       }).pipe(delay(this.mockDelayMs));
     }
     return this.get<KpiPreparacion>('preparacion/resumen', { destino });

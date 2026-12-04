@@ -76,6 +76,18 @@ class PreparacionTest {
     }
 
     @Test
+    void cambiarEstado_barraCompletaSuRecorrido() {
+        Datos datos = crearComandaMixta();
+        String barra = token("barra");
+
+        assertThat(patch(datos.itemBarra(), barra, "EN_PREPARACION").getStatusCode().value()).isEqualTo(200);
+        ResponseEntity<String> listo = patch(datos.itemBarra(), barra, "LISTO");
+
+        assertThat(listo.getStatusCode().value()).isEqualTo(200);
+        assertThat(JsonPath.<String>read(listo.getBody(), "$.estado")).isEqualTo("LISTO");
+    }
+
+    @Test
     void cambiarEstado_saltoRepeticionYRetrocesoDevuelven409() {
         Datos datos = crearComandaMixta();
         String cocina = token("cocina");
@@ -94,6 +106,11 @@ class PreparacionTest {
         assertThat(get("/preparacion/items?destino=BARRA", token("cocina")).getStatusCode().value()).isEqualTo(403);
         assertThat(patch(datos.itemBarra(), token("cocina"), "EN_PREPARACION").getStatusCode().value()).isEqualTo(403);
         assertThat(get("/preparacion/items?destino=COCINA", token("admin")).getStatusCode().value()).isEqualTo(403);
+        assertThat(get("/preparacion/items?destino=COCINA", token("mozo")).getStatusCode().value()).isEqualTo(403);
+        assertThat(get("/preparacion/resumen?destino=COCINA", token("admin")).getStatusCode().value()).isEqualTo(403);
+        assertThat(get("/preparacion/resumen?destino=COCINA", token("mozo")).getStatusCode().value()).isEqualTo(403);
+        assertThat(patch(datos.itemCocina(), token("admin"), "EN_PREPARACION").getStatusCode().value()).isEqualTo(403);
+        assertThat(patch(datos.itemCocina(), token("mozo"), "EN_PREPARACION").getStatusCode().value()).isEqualTo(403);
         assertThat(get("/preparacion/items?destino=COCINA", null).getStatusCode().value()).isEqualTo(401);
     }
 
@@ -107,6 +124,10 @@ class PreparacionTest {
                 Map.of("estado", "ENTREGADO"));
         assertThat(invalido.getStatusCode().value()).isEqualTo(400);
         assertThat(JsonPath.<String>read(invalido.getBody(), "$.detalles.estado"))
+                .isEqualTo("El valor no tiene el formato esperado.");
+        ResponseEntity<String> destinoInvalido = get("/preparacion/items?destino=HORNO", cocina);
+        assertThat(destinoInvalido.getStatusCode().value()).isEqualTo(400);
+        assertThat(JsonPath.<String>read(destinoInvalido.getBody(), "$.detalles.destino"))
                 .isEqualTo("El valor no tiene el formato esperado.");
     }
 
@@ -125,6 +146,70 @@ class PreparacionTest {
         assertThat(JsonPath.<Number>read(respuesta.getBody(), "$.tiempoPromedioMinutos").intValue()).isEqualTo(8);
     }
 
+    @Test
+    void listado_excluyeEntregadoYConservaAnuladoSoloMientrasLaCuentaEstaActiva() {
+        Datos datos = crearComandaMixta();
+        String cocina = token("cocina");
+        entregarPorSql(datos.itemCocina(), 7);
+
+        assertThat(JsonPath.<List<Number>>read(get("/preparacion/items?destino=COCINA", cocina).getBody(), "$[*].id"))
+                .isEmpty();
+
+        jdbc.update("UPDATE items_comanda SET estado = 'ANULADO', fecha_preparacion = NULL, fecha_listo = NULL, "
+                + "fecha_entrega = NULL, fecha_anulacion = now(), anulado_por_id = "
+                + "(SELECT id FROM usuarios WHERE nombre_usuario = 'admin'), merma = false WHERE id = ?", datos.itemCocina());
+        assertThat(JsonPath.<List<Number>>read(get("/preparacion/items?destino=COCINA", cocina).getBody(), "$[*].id"))
+                .extracting(Number::longValue).containsExactly(datos.itemCocina());
+
+        jdbc.update("UPDATE cuentas SET estado = 'ANULADA', fecha_cierre = now(), anulada_por_id = "
+                + "(SELECT id FROM usuarios WHERE nombre_usuario = 'admin'), motivo_anulacion = 'Prueba' WHERE id = ?",
+                datos.cuenta());
+        assertThat(JsonPath.<List<Number>>read(get("/preparacion/items?destino=COCINA", cocina).getBody(), "$[*].id"))
+                .isEmpty();
+    }
+
+    @Test
+    void cambiarEstado_itemAnuladoDevuelve409() {
+        Datos datos = crearComandaMixta();
+        jdbc.update("UPDATE items_comanda SET estado = 'ANULADO', fecha_anulacion = now(), anulado_por_id = "
+                + "(SELECT id FROM usuarios WHERE nombre_usuario = 'admin') WHERE id = ?", datos.itemCocina());
+
+        ResponseEntity<String> respuesta = patch(datos.itemCocina(), token("cocina"), "EN_PREPARACION");
+
+        assertThat(respuesta.getStatusCode().value()).isEqualTo(409);
+        assertThat(respuesta.getBody()).doesNotContain("\"codigo\"");
+    }
+
+    @Test
+    void listado_ordenaDosComandasPorEnvioYComandaId() {
+        Datos datos = crearComandaMixta();
+        Long hamburguesa = jdbc.queryForObject("SELECT id FROM productos WHERE nombre = 'Hamburguesa completa'", Long.class);
+        ResponseEntity<String> segunda = post("/cuentas/" + datos.cuenta() + "/comandas", token("mozo"),
+                Map.of("items", List.of(Map.of("productoId", hamburguesa, "cantidad", 1))));
+        Long segundaComanda = JsonPath.<Number>read(segunda.getBody(), "$.id").longValue();
+
+        List<Number> ids = JsonPath.read(get("/preparacion/items?destino=COCINA", token("cocina")).getBody(),
+                "$[*].comandaId");
+
+        assertThat(ids).extracting(Number::longValue).containsExactly(datos.comanda(), segundaComanda);
+    }
+
+    @Test
+    void resumen_excluyeAnuladosDelTotalYPromediaHistorialIncluyendoEntregadosConRedondeo() {
+        Datos datos = crearComandaMixta();
+        Long hamburguesa = jdbc.queryForObject("SELECT id FROM productos WHERE nombre = 'Hamburguesa completa'", Long.class);
+        ResponseEntity<String> segunda = post("/cuentas/" + datos.cuenta() + "/comandas", token("mozo"),
+                Map.of("items", List.of(Map.of("productoId", hamburguesa, "cantidad", 1))));
+        Long segundoItem = JsonPath.<Number>read(segunda.getBody(), "$.items[0].id").longValue();
+        entregarPorSql(datos.itemCocina(), 7);
+        entregarPorSql(segundoItem, 8);
+
+        ResponseEntity<String> respuesta = get("/preparacion/resumen?destino=COCINA", token("cocina"));
+
+        assertThat(JsonPath.<Number>read(respuesta.getBody(), "$.totalItems").intValue()).isZero();
+        assertThat(JsonPath.<Number>read(respuesta.getBody(), "$.tiempoPromedioMinutos").intValue()).isEqualTo(8);
+    }
+
     private Datos crearComandaMixta() {
         String mozo = token("mozo");
         Long mesa = jdbc.queryForObject("SELECT id FROM mesas WHERE numero = 7", Long.class);
@@ -135,8 +220,16 @@ class PreparacionTest {
                 Map.of("items", List.of(Map.of("productoId", hamburguesa, "cantidad", 2, "observacion", "sin cebolla"),
                         Map.of("productoId", gaseosa, "cantidad", 1))));
         assertThat(respuesta.getStatusCode().value()).isEqualTo(201);
-        return new Datos(JsonPath.<Number>read(respuesta.getBody(), "$.items[0].id").longValue(),
+        return new Datos(cuenta, JsonPath.<Number>read(respuesta.getBody(), "$.id").longValue(),
+                JsonPath.<Number>read(respuesta.getBody(), "$.items[0].id").longValue(),
                 JsonPath.<Number>read(respuesta.getBody(), "$.items[1].id").longValue());
+    }
+
+    private void entregarPorSql(Long itemId, int minutos) {
+        jdbc.update("UPDATE items_comanda SET estado = 'ENTREGADO', "
+                + "fecha_preparacion = TIMESTAMPTZ '2026-12-04 12:00:00-03', "
+                + "fecha_listo = TIMESTAMPTZ '2026-12-04 12:00:00-03' + (? * interval '1 minute'), "
+                + "fecha_entrega = TIMESTAMPTZ '2026-12-04 12:20:00-03' WHERE id = ?", minutos, itemId);
     }
 
     private ResponseEntity<String> patch(Long id, String token, String estado) {
@@ -164,5 +257,5 @@ class PreparacionTest {
         return JsonPath.read(respuesta.getBody(), "$.token");
     }
 
-    private record Datos(Long itemCocina, Long itemBarra) {}
+    private record Datos(Long cuenta, Long comanda, Long itemCocina, Long itemBarra) {}
 }

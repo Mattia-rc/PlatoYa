@@ -1,6 +1,5 @@
 package com.platoya.preparacion;
 
-import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.EnumSet;
@@ -15,12 +14,13 @@ import com.platoya.comandas.EstadoItem;
 import com.platoya.comandas.ItemComanda;
 import com.platoya.comandas.ItemComandaRepository;
 import com.platoya.common.error.RecursoNoEncontradoException;
+import com.platoya.cuentas.EstadoCuenta;
 
 @Service
 public class PreparacionService {
 
-    private static final EnumSet<EstadoItem> ESTADOS_VISIBLES = EnumSet.of(EstadoItem.PENDIENTE,
-            EstadoItem.EN_PREPARACION, EstadoItem.LISTO, EstadoItem.ANULADO);
+    private static final EnumSet<EstadoItem> ESTADOS_TRABAJO = EnumSet.of(EstadoItem.PENDIENTE,
+            EstadoItem.EN_PREPARACION, EstadoItem.LISTO);
 
     private final ItemComandaRepository items;
 
@@ -42,12 +42,9 @@ public class PreparacionService {
         long enPreparacion = contar(trabajo, EstadoItem.EN_PREPARACION);
         long listos = contar(trabajo, EstadoItem.LISTO);
         long anulados = contar(trabajo, EstadoItem.ANULADO);
-        List<Long> duraciones = trabajo.stream()
-                .filter(item -> item.getFechaPreparacion() != null && item.getFechaListo() != null)
-                .map(item -> Duration.between(item.getFechaPreparacion(), item.getFechaListo()).toMinutes())
-                .toList();
-        long promedio = duraciones.isEmpty() ? 0 : Math.round(duraciones.stream().mapToLong(Long::longValue).average().orElse(0));
-        return new KpiPreparacionResponse(trabajo.size(), pendientes, enPreparacion, listos, anulados, promedio);
+        long promedio = items.tiempoPromedioPreparacionMinutos(destino.name());
+        long totalOperativo = pendientes + enPreparacion + listos;
+        return new KpiPreparacionResponse(totalOperativo, pendientes, enPreparacion, listos, anulados, promedio);
     }
 
     @Transactional
@@ -65,7 +62,7 @@ public class PreparacionService {
     }
 
     private List<ItemComanda> buscar(Destino destino) {
-        return items.findTrabajoDelSector(destino, ESTADOS_VISIBLES);
+        return items.findTrabajoDelSector(destino, ESTADOS_TRABAJO, EstadoItem.ANULADO, EstadoCuenta.ACTIVAS);
     }
 
     private static long contar(List<ItemComanda> items, EstadoItem estado) {

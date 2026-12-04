@@ -1,5 +1,5 @@
 import { fakeAsync, TestBed, tick } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { PollingService } from './polling.service';
 
@@ -22,5 +22,21 @@ describe('PollingService', () => {
     tick(environment.pollingIntervalMs);
     expect(intentos).toBe(2);
     expect(recibidos).toEqual([2]);
+  }));
+
+  it('permite forzar una actualización sin esperar el intervalo', fakeAsync(() => {
+    const service = TestBed.inject(PollingService);
+    const refrescar = new Subject<void>();
+    let intentos = 0;
+
+    TestBed.runInInjectionContext(() => {
+      service.poll(() => of(++intentos), undefined, undefined, refrescar).subscribe();
+    });
+
+    tick(0);
+    expect(intentos).toBe(1);
+    refrescar.next();
+    tick(0);
+    expect(intentos).toBe(2);
   }));
 });
