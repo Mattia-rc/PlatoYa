@@ -81,8 +81,8 @@ algunos módulos dependen de otros.
 - No se editarán cantidades, productos u observaciones después del envío.
 - Una corrección requerirá anular el ítem y cargar otro, según permisos.
 - Las observaciones serán opcionales y no modificarán el precio.
-- El mismo producto podrá aparecer en líneas separadas
-  con observaciones distintas.
+- El mismo producto podrá aparecer en líneas separadas,
+  con la misma observación o con otra.
 - Cada ítem conservará nombre, precio unitario y destino históricos.
 
 ### M07 y M08 — Preparación y entrega
