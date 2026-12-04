@@ -19,7 +19,6 @@ import com.platoya.common.error.NegocioException;
 import com.platoya.common.error.RecursoNoEncontradoException;
 import com.platoya.cuentas.Cuenta;
 import com.platoya.cuentas.CuentaRepository;
-import com.platoya.mesas.MesaRepository;
 import com.platoya.usuarios.UsuarioRepository;
 
 @Service
@@ -31,28 +30,23 @@ public class ComandaService {
     private final ComandaRepository comandas;
     private final ItemComandaRepository items;
     private final CuentaRepository cuentas;
-    private final MesaRepository mesas;
     private final ProductoRepository productos;
     private final UsuarioRepository usuarios;
 
     public ComandaService(ComandaRepository comandas, ItemComandaRepository items, CuentaRepository cuentas,
-            MesaRepository mesas, ProductoRepository productos, UsuarioRepository usuarios) {
+            ProductoRepository productos, UsuarioRepository usuarios) {
         this.comandas = comandas;
         this.items = items;
         this.cuentas = cuentas;
-        this.mesas = mesas;
         this.productos = productos;
         this.usuarios = usuarios;
     }
 
     @Transactional
     public ComandaResponse enviar(Long cuentaId, CrearComandaRequest request, Long mozoId) {
-        // La mesa se bloquea antes que la cuenta (orden de PYA-007). Se obtiene con una proyección para no
-        // dejar la cuenta en el contexto de persistencia: findByIdParaActualizar la devolvería sin refrescar y
-        // el estado se validaría sobre datos leídos antes del FOR UPDATE.
-        Long mesaId = cuentas.findMesaIdById(cuentaId)
-                .orElseThrow(() -> new RecursoNoEncontradoException(CUENTA_INEXISTENTE));
-        mesas.findByIdParaActualizar(mesaId);
+        // findByIdParaActualizar bloquea la cuenta y su mesa en una sola sentencia (el FOR NO KEY UPDATE del join
+        // no lleva OF), igual que pedir y anular de M05. Bloquear antes la mesa por separado invertiría ese orden
+        // y podría terminar en deadlock contra un pedir simultáneo.
         Cuenta cuenta = cuentas.findByIdParaActualizar(cuentaId)
                 .orElseThrow(() -> new RecursoNoEncontradoException(CUENTA_INEXISTENTE));
         cuenta.registrarConsumo();
