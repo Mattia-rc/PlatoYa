@@ -35,11 +35,11 @@ export class ApiService {
   ];
   private readonly mockNumeroComanda = new Map<number, number>();
   private mockItems: ItemPreparacion[] = [
-    { id: 1, comandaId: 201, numeroComanda: 1, mesaNumero: 2, nombreProducto: 'Hamburguesa completa', cantidad: 2, observacion: 'Una sin cebolla', estado: 'PENDIENTE', destino: 'COCINA', fechaEnvio: new Date(Date.now() - 9 * 60000).toISOString() },
-    { id: 2, comandaId: 202, numeroComanda: 1, mesaNumero: 4, nombreProducto: 'Porción de papas', cantidad: 1, estado: 'EN_PREPARACION', destino: 'COCINA', fechaEnvio: new Date(Date.now() - 6 * 60000).toISOString() },
-    { id: 3, comandaId: 203, numeroComanda: 2, mesaNumero: 7, nombreProducto: 'Pizza especial', cantidad: 1, observacion: 'Masa bien cocida', estado: 'PENDIENTE', destino: 'COCINA', fechaEnvio: new Date(Date.now() - 3 * 60000).toISOString() },
-    { id: 4, comandaId: 201, numeroComanda: 1, mesaNumero: 2, nombreProducto: 'Cerveza pinta', cantidad: 2, estado: 'PENDIENTE', destino: 'BARRA', fechaEnvio: new Date(Date.now() - 9 * 60000).toISOString() },
-    { id: 5, comandaId: 202, numeroComanda: 1, mesaNumero: 4, nombreProducto: 'Gaseosa', cantidad: 3, observacion: 'Dos sin hielo', estado: 'EN_PREPARACION', destino: 'BARRA', fechaEnvio: new Date(Date.now() - 5 * 60000).toISOString() },
+    { id: 1, comandaId: 201, numeroComanda: 1, mesaNumero: 2, nombreProducto: 'Hamburguesa completa', precioUnitario: 14000, cantidad: 2, observacion: 'Una sin cebolla', estado: 'PENDIENTE', destino: 'COCINA', fechaEnvio: new Date(Date.now() - 9 * 60000).toISOString(), fechaPreparacion: null, fechaListo: null },
+    { id: 2, comandaId: 202, numeroComanda: 1, mesaNumero: 4, nombreProducto: 'Porción de papas', precioUnitario: 7000, cantidad: 1, observacion: null, estado: 'EN_PREPARACION', destino: 'COCINA', fechaEnvio: new Date(Date.now() - 6 * 60000).toISOString(), fechaPreparacion: new Date(Date.now() - 4 * 60000).toISOString(), fechaListo: null },
+    { id: 3, comandaId: 203, numeroComanda: 2, mesaNumero: 7, nombreProducto: 'Pizza especial', precioUnitario: 12500, cantidad: 1, observacion: 'Masa bien cocida', estado: 'PENDIENTE', destino: 'COCINA', fechaEnvio: new Date(Date.now() - 3 * 60000).toISOString(), fechaPreparacion: null, fechaListo: null },
+    { id: 4, comandaId: 201, numeroComanda: 1, mesaNumero: 2, nombreProducto: 'Cerveza pinta', precioUnitario: 6500, cantidad: 2, observacion: null, estado: 'PENDIENTE', destino: 'BARRA', fechaEnvio: new Date(Date.now() - 9 * 60000).toISOString(), fechaPreparacion: null, fechaListo: null },
+    { id: 5, comandaId: 202, numeroComanda: 1, mesaNumero: 4, nombreProducto: 'Gaseosa', precioUnitario: 3500, cantidad: 3, observacion: 'Dos sin hielo', estado: 'EN_PREPARACION', destino: 'BARRA', fechaEnvio: new Date(Date.now() - 5 * 60000).toISOString(), fechaPreparacion: new Date(Date.now() - 3 * 60000).toISOString(), fechaListo: null },
   ];
 
   get<T>(endpoint: string, params?: Record<string, string | number | boolean>): Observable<T> {
@@ -194,13 +194,16 @@ export class ApiService {
   obtenerKpisPreparacion(destino: Destino): Observable<KpiPreparacion> {
     if (environment.useMocks) {
       const items = this.mockItems.filter((item) => item.destino === destino);
+      const duraciones = items
+        .filter((item) => item.fechaPreparacion && item.fechaListo)
+        .map((item) => (new Date(item.fechaListo!).getTime() - new Date(item.fechaPreparacion!).getTime()) / 60000);
       return of({
-        totalItems: items.length,
+        totalItems: items.filter((item) => item.estado !== 'ANULADO').length,
         pendientes: items.filter((item) => item.estado === 'PENDIENTE').length,
         enPreparacion: items.filter((item) => item.estado === 'EN_PREPARACION').length,
         listos: items.filter((item) => item.estado === 'LISTO').length,
         anulados: items.filter((item) => item.estado === 'ANULADO').length,
-        tiempoPromedioMinutos: destino === 'COCINA' ? 14 : 6,
+        tiempoPromedioMinutos: duraciones.length ? Math.round(duraciones.reduce((total, minutos) => total + minutos, 0) / duraciones.length) : 0,
       }).pipe(delay(this.mockDelayMs));
     }
     return this.get<KpiPreparacion>('preparacion/resumen', { destino });
@@ -210,7 +213,16 @@ export class ApiService {
     if (environment.useMocks) {
       const item = this.mockItems.find((actual) => actual.id === itemId);
       if (!item) return throwError(() => ({ status: 404, error: { mensaje: 'No se encontró el ítem.' } }));
-      const actualizado = { ...item, estado };
+      const transicionValida = (item.estado === 'PENDIENTE' && estado === 'EN_PREPARACION')
+        || (item.estado === 'EN_PREPARACION' && estado === 'LISTO');
+      if (!transicionValida) return throwError(() => ({ status: 409, error: { mensaje: 'El cambio de estado no está permitido.' } }));
+      const fecha = new Date().toISOString();
+      const actualizado: ItemPreparacion = {
+        ...item,
+        estado,
+        fechaPreparacion: estado === 'EN_PREPARACION' ? fecha : item.fechaPreparacion,
+        fechaListo: estado === 'LISTO' ? fecha : item.fechaListo,
+      };
       this.mockItems = this.mockItems.map((actual) => actual.id === itemId ? actualizado : actual);
       return of(structuredClone(actualizado)).pipe(delay(this.mockDelayMs));
     }

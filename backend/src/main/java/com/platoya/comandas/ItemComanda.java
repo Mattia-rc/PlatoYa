@@ -5,6 +5,7 @@ import java.time.OffsetDateTime;
 
 import com.platoya.catalogo.Destino;
 import com.platoya.catalogo.Producto;
+import com.platoya.common.error.NegocioException;
 import com.platoya.usuarios.Usuario;
 
 import jakarta.persistence.Column;
@@ -92,6 +93,22 @@ public class ItemComanda {
         item.estado = EstadoItem.PENDIENTE;
         item.merma = false;
         return item;
+    }
+
+    public void iniciarPreparacion(OffsetDateTime fecha) {
+        if (estado != EstadoItem.PENDIENTE) {
+            throw new NegocioException(null, "Solo se puede comenzar un ítem pendiente.");
+        }
+        estado = EstadoItem.EN_PREPARACION;
+        fechaPreparacion = fecha;
+    }
+
+    public void marcarListo(OffsetDateTime fecha) {
+        if (estado != EstadoItem.EN_PREPARACION) {
+            throw new NegocioException(null, "Solo se puede marcar listo un ítem en preparación.");
+        }
+        estado = EstadoItem.LISTO;
+        fechaListo = fecha;
     }
 
     public Long getId() { return id; }

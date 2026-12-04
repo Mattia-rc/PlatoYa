@@ -15,15 +15,19 @@
 @else if (!items().length) { <div class="empty"><i class="pi pi-check-circle"></i><h2>Todo al día</h2><p>No hay ítems pendientes para {{ sector.toLowerCase() }}.</p></div> }
 @else {
   <div class="orders-grid">
-    @for (item of items(); track item.id) {
-      <article class="order" [class.cancelled]="item.estado === 'ANULADO'">
-        <header><div><span class="table">Mesa {{ item.mesaNumero }}</span><small>Comanda #{{ item.numeroComanda }}</small></div><time>{{ item.fechaEnvio | date:'HH:mm' }}</time></header>
-        <div class="product"><span class="quantity">{{ item.cantidad }}×</span><div><h2>{{ item.nombreProducto }}</h2>@if (item.observacion) { <p><i class="pi pi-comment"></i>{{ item.observacion }}</p> }</div></div>
-        <footer>
-          <p-tag [value]="item.estado.replace('_', ' ')" [severity]="severity(item.estado)" />
-          @if (item.estado === 'PENDIENTE') { <p-button label="Comenzar" icon="pi pi-play" size="small" [loading]="procesando() === item.id" (onClick)="cambiarEstado(item, 'EN_PREPARACION')" /> }
-          @if (item.estado === 'EN_PREPARACION') { <p-button label="Marcar listo" icon="pi pi-check" size="small" severity="success" [loading]="procesando() === item.id" (onClick)="cambiarEstado(item, 'LISTO')" /> }
-        </footer>
+    @for (comanda of comandas(); track comanda.comandaId) {
+      <article class="order">
+        <header><div><span class="table">Mesa {{ comanda.mesa }}</span><small>Comanda #{{ comanda.numero }}</small></div><time>{{ comanda.fechaEnvio | date:'HH:mm' }}</time></header>
+        @for (item of comanda.items; track item.id) {
+          <section class="order-line" [class.cancelled]="item.estado === 'ANULADO'">
+            <div class="product"><span class="quantity">{{ item.cantidad }}×</span><div><h2>{{ item.nombreProducto }}</h2>@if (item.observacion) { <p><i class="pi pi-comment"></i>{{ item.observacion }}</p> }@if (item.fechaPreparacion) { <small class="timestamp">Iniciado {{ item.fechaPreparacion | date:'HH:mm' }}</small> }@if (item.fechaListo) { <small class="timestamp">Listo {{ item.fechaListo | date:'HH:mm' }}</small> }</div></div>
+            <footer>
+              <p-tag [value]="etiquetaEstado(item.estado)" [severity]="severity(item.estado)" />
+              @if (item.estado === 'PENDIENTE') { <p-button label="Comenzar" icon="pi pi-play" size="small" [loading]="estaProcesando(item.id)" [disabled]="estaProcesando(item.id)" (onClick)="cambiarEstado(item, 'EN_PREPARACION')" /> }
+              @if (item.estado === 'EN_PREPARACION') { <p-button label="Marcar listo" icon="pi pi-check" size="small" severity="success" [loading]="estaProcesando(item.id)" [disabled]="estaProcesando(item.id)" (onClick)="cambiarEstado(item, 'LISTO')" /> }
+            </footer>
+          </section>
+        }
       </article>
     }
   </div>
