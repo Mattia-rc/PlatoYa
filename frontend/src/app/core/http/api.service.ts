@@ -4,7 +4,7 @@ import { Observable } from 'rxjs';
 import { delay, of, throwError } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { LoginRequest, LoginResponse } from '../auth/auth.models';
-import { AbrirMesaRequest, AnularCuentaRequest, CambiarEstadoItemRequest, Destino, ItemPreparacion, KpiMesas, KpiPreparacion, MesaResumen } from './api.models';
+import { AbrirMesaRequest, AnularCuentaRequest, CambiarEstadoItemRequest, ComandaResponse, CrearComandaRequest, Destino, ItemPreparacion, KpiMesas, KpiPreparacion, MesaResumen, Producto } from './api.models';
 
 @Injectable({ providedIn: 'root' })
 export class ApiService {
@@ -27,6 +27,13 @@ export class ApiService {
     { id: 7, numero: 7, capacidad: 4, estado: 'OCUPADA', fechaBaja: null, cuentaId: 103, estadoCuenta: 'CUENTA_PEDIDA' },
     { id: 8, numero: 8, capacidad: 4, estado: 'OCUPADA', fechaBaja: null, cuentaId: null, estadoCuenta: null },
   ];
+  private readonly mockProductos: Producto[] = [
+    { id: 1, nombre: 'Cerveza (pinta)', precio: 6500, destino: 'BARRA', destinoPropio: null, categoriaId: 1, categoriaNombre: 'Bebidas', fechaBaja: null },
+    { id: 2, nombre: 'Gaseosa', precio: 3500, destino: 'BARRA', destinoPropio: null, categoriaId: 1, categoriaNombre: 'Bebidas', fechaBaja: null },
+    { id: 3, nombre: 'Hamburguesa completa', precio: 14000, destino: 'COCINA', destinoPropio: null, categoriaId: 2, categoriaNombre: 'Comidas', fechaBaja: null },
+    { id: 4, nombre: 'Porción de papas', precio: 7000, destino: 'COCINA', destinoPropio: null, categoriaId: 2, categoriaNombre: 'Comidas', fechaBaja: null },
+  ];
+  private readonly mockNumeroComanda = new Map<number, number>();
   private mockItems: ItemPreparacion[] = [
     { id: 1, comandaId: 201, numeroComanda: 1, mesaNumero: 2, nombreProducto: 'Hamburguesa completa', cantidad: 2, observacion: 'Una sin cebolla', estado: 'PENDIENTE', destino: 'COCINA', fechaEnvio: new Date(Date.now() - 9 * 60000).toISOString() },
     { id: 2, comandaId: 202, numeroComanda: 1, mesaNumero: 4, nombreProducto: 'Porción de papas', cantidad: 1, estado: 'EN_PREPARACION', destino: 'COCINA', fechaEnvio: new Date(Date.now() - 6 * 60000).toISOString() },
@@ -133,6 +140,47 @@ export class ApiService {
       return of(structuredClone(actualizada)).pipe(delay(this.mockDelayMs));
     }
     return this.post<MesaResumen>(`mesas/${mesaId}/liberar`, {});
+  }
+
+  obtenerProductos(): Observable<Producto[]> {
+    if (environment.useMocks) return of(structuredClone(this.mockProductos)).pipe(delay(this.mockDelayMs));
+    return this.get<Producto[]>('productos');
+  }
+
+  enviarComanda(cuentaId: number, request: CrearComandaRequest): Observable<ComandaResponse> {
+    if (environment.useMocks) {
+      const mesa = this.mockMesas.find((item) => item.cuentaId === cuentaId);
+      if (!mesa) return throwError(() => ({ status: 404, error: { mensaje: 'La cuenta no existe.' } }));
+      const productos = request.items.map((linea) => this.mockProductos.find((producto) => producto.id === linea.productoId));
+      if (productos.some((producto) => !producto)) {
+        return throwError(() => ({ status: 409, error: { mensaje: 'Uno o más productos ya no están disponibles. Revisá la comanda y volvé a enviarla.', codigo: 'RN-23' } }));
+      }
+      const numero = (this.mockNumeroComanda.get(cuentaId) ?? 0) + 1;
+      this.mockNumeroComanda.set(cuentaId, numero);
+      this.actualizarMesaMock({ ...mesa, estadoCuenta: 'ABIERTA' });
+      const respuesta: ComandaResponse = {
+        id: Date.now(),
+        cuentaId,
+        estadoCuenta: 'ABIERTA',
+        numero,
+        fechaEnvio: new Date().toISOString(),
+        items: request.items.map((linea, indice) => {
+          const producto = productos[indice]!;
+          return {
+            id: Date.now() + indice,
+            productoId: producto.id,
+            nombreProducto: producto.nombre,
+            precioUnitario: producto.precio,
+            destino: producto.destino,
+            cantidad: linea.cantidad,
+            observacion: linea.observacion?.trim() || null,
+            estado: 'PENDIENTE',
+          };
+        }),
+      };
+      return of(respuesta).pipe(delay(this.mockDelayMs));
+    }
+    return this.post<ComandaResponse, CrearComandaRequest>(`cuentas/${cuentaId}/comandas`, request);
   }
 
   obtenerItemsPorSector(destino: Destino): Observable<ItemPreparacion[]> {
