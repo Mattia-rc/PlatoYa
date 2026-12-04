@@ -184,7 +184,7 @@ class ComandasTest {
     @Test
     void enviar_cuentaPagada_devuelveRN04SinCrearComanda() throws Exception {
         Long cuenta = abrir(idMesa(7), "mozo");
-        jdbc.update("UPDATE cuentas SET estado = 'PAGADA', fecha_cierre = now() WHERE id = ?", cuenta);
+        jdbc.update("UPDATE cuentas SET estado = 'PAGADA', fecha_cierre = fecha_apertura + interval '1 hour' WHERE id = ?", cuenta);
 
         enviar(post(url(cuenta)), token("mozo"), comanda(linea(idProducto("Gaseosa"), 1, null)))
                 .andExpect(status().isConflict())
