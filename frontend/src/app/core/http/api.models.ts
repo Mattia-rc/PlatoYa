@@ -57,6 +57,28 @@ export interface KpiPreparacion {
   tiempoPromedioMinutos: number;
 }
 
+export type EstadoCuenta = 'ABIERTA' | 'CUENTA_PEDIDA' | 'PAGADA' | 'ANULADA';
+export interface CrearItemComandaRequest { productoId: number; cantidad: number; observacion?: string | null; }
+export interface CrearComandaRequest { items: CrearItemComandaRequest[]; }
+export interface ItemComandaResponse {
+  id: number;
+  productoId: number;
+  nombreProducto: string;
+  precioUnitario: number;
+  destino: Destino;
+  cantidad: number;
+  observacion: string | null;
+  estado: EstadoItem;
+}
+export interface ComandaResponse {
+  id: number;
+  cuentaId: number;
+  estadoCuenta: EstadoCuenta;
+  numero: number;
+  fechaEnvio: string;
+  items: ItemComandaResponse[];
+}
+
 export interface AbrirMesaRequest { mesaId: number; }
 export interface AnularCuentaRequest { motivo: string; }
 export interface CambiarEstadoItemRequest { estado: EstadoItem; }

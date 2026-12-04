@@ -74,6 +74,16 @@ public class Cuenta {
         fechaCuentaPedida = fecha;
     }
 
+    public void registrarConsumo() {
+        switch (estado) {
+            case ABIERTA -> { }
+            case CUENTA_PEDIDA -> estado = EstadoCuenta.ABIERTA;
+            case PAGADA -> throw new NegocioException("RN-04",
+                    "La cuenta ya está pagada. Abrí una cuenta nueva para la mesa.");
+            case ANULADA -> throw new NegocioException(null, "No se pueden cargar comandas en una cuenta anulada.");
+        }
+    }
+
     public void anular(Usuario responsable, String motivo, OffsetDateTime fecha) {
         validarActivaParaAnular();
         estado = EstadoCuenta.ANULADA;

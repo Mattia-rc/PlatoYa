@@ -10,6 +10,13 @@
     <article class="kpi"><span class="kpi-icon violet"><i class="pi pi-receipt"></i></span><div><small>Cuentas activas</small><strong>{{ resumen.cuentasAbiertas }}</strong><span>{{ resumen.cuentasPedidas }} esperando cobro</span></div></article>
   </section>
 }
+@if (aviso(); as enviada) {
+  <div class="success-banner" role="status">
+    <i class="pi pi-check-circle"></i>
+    <span>Comanda N.º {{ enviada.numero }} enviada{{ enviada.mesaNumero ? ' a la Mesa ' + enviada.mesaNumero : '' }}.</span>
+    <p-button icon="pi pi-times" [text]="true" [rounded]="true" severity="secondary" ariaLabel="Cerrar aviso" (onClick)="aviso.set(null)" />
+  </div>
+}
 @if (error()) { <div class="error-banner"><i class="pi pi-exclamation-circle"></i>{{ error() }}</div> }
 @if (cargando()) { <div class="center"><p-progress-spinner ariaLabel="Cargando mesas" /></div> }
 @else if (!mesas().length) { <div class="empty"><i class="pi pi-inbox"></i><h2>No hay mesas configuradas</h2><p>Cuando el backend devuelva mesas aparecerán acá.</p></div> }
@@ -28,6 +35,7 @@
         } @else {
           <div class="account"><span>Cuenta {{ mesa.estadoCuenta === 'CUENTA_PEDIDA' ? 'pedida' : 'activa' }}</span><strong>#{{ mesa.cuentaId }}</strong></div>
           <div class="card-actions">
+            @if (auth.currentUser()?.rol === 'MOZO') { <p-button label="Cargar comanda" icon="pi pi-plus-circle" [routerLink]="['/mozo/cuentas', mesa.cuentaId, 'comanda']" [queryParams]="{ mesa: mesa.numero }" [disabled]="mesaProcesando() === mesa.id" /> }
             @if (mesa.estadoCuenta === 'ABIERTA') { <p-button label="Pedir cuenta" icon="pi pi-receipt" [loading]="mesaProcesando() === mesa.id" (onClick)="pedirCuenta(mesa)" /> }
             @if (auth.currentUser()?.rol === 'ADMIN') { <p-button label="Anular" icon="pi pi-ban" severity="danger" [outlined]="true" [disabled]="mesaProcesando() === mesa.id" (onClick)="abrirAnulacion(mesa)" /> }
           </div>

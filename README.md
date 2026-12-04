@@ -195,7 +195,7 @@ entregados y otros todavía pendientes.
 **Comandas e ítems**
 - **RN-09:** Cada envío de productos genera una **comanda nueva**. Una comanda enviada **no se modifica**.
 - **RN-10:** Un ítem no se edita una vez enviado. Para corregir la cantidad o la observación, se anula y se carga de nuevo en otra comanda.
-- **RN-11:** El mismo producto puede aparecer en **varias líneas** de una comanda cuando las observaciones son distintas (ej.: `Hamburguesa completa ×2` y `Hamburguesa completa ×1 — sin cebolla`).
+- **RN-11:** El mismo producto puede aparecer en **varias líneas** de una comanda con la misma observación o con otra; las líneas no se agrupan (ej.: `Hamburguesa completa ×2` y `Hamburguesa completa ×1 — sin cebolla`).
 - **RN-12:** La observación es **texto libre opcional** y no modifica el precio.
 - **RN-13:** El destino del ítem se toma del producto (o de su categoría, si el producto no tiene uno propio) y **se copia en el ítem** al cargarlo.
 - **RN-14:** Cada sector ve **solo los ítems de su destino**, agrupados por comanda y ordenados por hora de envío.
