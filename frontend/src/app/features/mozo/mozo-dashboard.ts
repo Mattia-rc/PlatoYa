@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { Router, RouterLink } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
 import { ProgressSpinnerModule } from 'primeng/progressspinner';
@@ -13,7 +14,9 @@ import { PollingService } from '../../core/polling/polling.service';
 import { forkJoin, Observable } from 'rxjs';
 import { KpiMesas } from '../../core/http/api.models';
 
-@Component({ selector: 'app-mozo-dashboard', standalone: true, imports: [FormsModule, ButtonModule, DialogModule, ProgressSpinnerModule, TagModule, TextareaModule], templateUrl: './mozo-dashboard.html', styleUrl: './mozo-dashboard.css' })
+interface ComandaEnviada { numero: number; mesaNumero: number | null; }
+
+@Component({ selector: 'app-mozo-dashboard', standalone: true, imports: [FormsModule, RouterLink, ButtonModule, DialogModule, ProgressSpinnerModule, TagModule, TextareaModule], templateUrl: './mozo-dashboard.html', styleUrl: './mozo-dashboard.css' })
 export class MozoDashboard {
   private readonly api = inject(ApiService);
   protected readonly auth = inject(AuthService);
@@ -27,6 +30,8 @@ export class MozoDashboard {
   protected readonly dialogoAnulacion = signal(false);
   protected readonly cuentaAAnular = signal<MesaResumen | null>(null);
   protected motivoAnulacion = '';
+  protected readonly aviso = signal<ComandaEnviada | null>(
+    inject(Router).getCurrentNavigation()?.extras.state?.['comandaEnviada'] ?? null);
 
   constructor() { this.iniciarPolling(); }
 
