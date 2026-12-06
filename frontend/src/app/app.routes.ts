@@ -13,6 +13,7 @@ export const routes: Routes = [
       { path: 'mesas-admin', canActivate: [roleGuard(['ADMIN'])], loadComponent: () => import('./features/mesas-admin/mesas-admin-page').then((m) => m.MesasAdminPage) },
       { path: 'catalogo', canActivate: [roleGuard(['ADMIN'])], loadComponent: () => import('./features/catalogo/catalogo-page').then((m) => m.CatalogoPage) },
       { path: 'mozo/cuentas/:cuentaId/comanda', canActivate: [roleGuard(['MOZO'])], loadComponent: () => import('./features/mozo/comanda-page').then((m) => m.ComandaPage) },
+      { path: 'mozo/cuentas/:cuentaId/items', canActivate: [roleGuard(['MOZO'])], loadComponent: () => import('./features/mozo/seguimiento-page').then((m) => m.SeguimientoPage) },
       { path: '', pathMatch: 'full', redirectTo: 'mozo' },
     ],
   },
