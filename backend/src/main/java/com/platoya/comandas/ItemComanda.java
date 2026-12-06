@@ -111,6 +111,14 @@ public class ItemComanda {
         fechaListo = fecha;
     }
 
+    public void entregar(OffsetDateTime fecha) {
+        if (estado != EstadoItem.LISTO) {
+            throw new NegocioException(null, "Solo se puede entregar un ítem listo.");
+        }
+        estado = EstadoItem.ENTREGADO;
+        fechaEntrega = fecha;
+    }
+
     public Long getId() { return id; }
     public Comanda getComanda() { return comanda; }
     public Producto getProducto() { return producto; }
