@@ -1,0 +1,189 @@
+package com.platoya.seguimiento;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.List;
+import java.util.Map;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+
+import com.jayway.jsonpath.JsonPath;
+
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@Testcontainers
+class SeguimientoTest {
+
+    @Container @ServiceConnection
+    static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:16");
+
+    @Autowired TestRestTemplate rest;
+    @Autowired JdbcTemplate jdbc;
+
+    @AfterEach
+    void limpiar() {
+        jdbc.update("DELETE FROM items_comanda");
+        jdbc.update("DELETE FROM comandas");
+        jdbc.update("DELETE FROM cuentas");
+        jdbc.update("DELETE FROM usuarios WHERE nombre_usuario = 'mozo2'");
+        jdbc.update("UPDATE mesas SET estado = 'LIBRE', fecha_baja = NULL WHERE numero BETWEEN 1 AND 8");
+    }
+
+    @Test
+    void listar_devuelveTodosLosEstadosOrdenadosPorComanda() {
+        Datos datos = crearCuentaConComanda();
+        prepararListo(datos.itemCocina());
+        Long gaseosa = jdbc.queryForObject("SELECT id FROM productos WHERE nombre = 'Gaseosa'", Long.class);
+        ResponseEntity<String> segunda = post("/cuentas/" + datos.cuenta() + "/comandas", token("mozo"),
+                Map.of("items", List.of(Map.of("productoId", gaseosa, "cantidad", 1))));
+        Long segundaComanda = JsonPath.<Number>read(segunda.getBody(), "$.id").longValue();
+
+        ResponseEntity<String> respuesta = get("/cuentas/" + datos.cuenta() + "/items", token("mozo"));
+
+        assertThat(respuesta.getStatusCode().value()).isEqualTo(200);
+        assertThat(JsonPath.<List<Number>>read(respuesta.getBody(), "$[*].comandaId"))
+                .extracting(Number::longValue).containsExactly(datos.comanda(), datos.comanda(), segundaComanda);
+        assertThat(JsonPath.<List<String>>read(respuesta.getBody(), "$[*].estado"))
+                .containsExactly("LISTO", "PENDIENTE", "PENDIENTE");
+        assertThat(JsonPath.<Number>read(respuesta.getBody(), "$[0].cuentaId").longValue()).isEqualTo(datos.cuenta());
+        assertThat(JsonPath.<Number>read(respuesta.getBody(), "$[0].mesaNumero").intValue()).isEqualTo(7);
+    }
+
+    @Test
+    void listar_cuentaSinComandasDevuelveListaVaciaEInexistente404() {
+        Long cuenta = abrirCuenta();
+
+        assertThat(get("/cuentas/" + cuenta + "/items", token("mozo")).getBody()).isEqualTo("[]");
+        assertThat(get("/cuentas/999999/items", token("mozo")).getStatusCode().value()).isEqualTo(404);
+    }
+
+    @Test
+    void entregar_itemListoRegistraFecha() {
+        Datos datos = crearCuentaConComanda();
+        prepararListo(datos.itemCocina());
+
+        ResponseEntity<String> respuesta = post("/items/" + datos.itemCocina() + "/entregar", token("mozo"), Map.of());
+
+        assertThat(respuesta.getStatusCode().value()).isEqualTo(200);
+        assertThat(JsonPath.<String>read(respuesta.getBody(), "$.estado")).isEqualTo("ENTREGADO");
+        assertThat(JsonPath.<String>read(respuesta.getBody(), "$.fechaEntrega")).isNotBlank();
+    }
+
+    @Test
+    void entregar_estadosNoPermitidosDevuelven409SinCodigo() {
+        Datos datos = crearCuentaConComanda();
+        String mozo = token("mozo");
+
+        assert409SinCodigo(post("/items/" + datos.itemCocina() + "/entregar", mozo, Map.of()));
+        jdbc.update("UPDATE items_comanda SET estado = 'EN_PREPARACION', fecha_preparacion = now() WHERE id = ?",
+                datos.itemCocina());
+        assert409SinCodigo(post("/items/" + datos.itemCocina() + "/entregar", mozo, Map.of()));
+        prepararListo(datos.itemCocina());
+        assertThat(post("/items/" + datos.itemCocina() + "/entregar", mozo, Map.of()).getStatusCode().value()).isEqualTo(200);
+        assert409SinCodigo(post("/items/" + datos.itemCocina() + "/entregar", mozo, Map.of()));
+        jdbc.update("UPDATE items_comanda SET estado = 'ANULADO', fecha_anulacion = fecha_entrega + interval '1 second', anulado_por_id = "
+                + "(SELECT id FROM usuarios WHERE nombre_usuario = 'admin'), motivo_anulacion = 'Prueba', merma = true "
+                + "WHERE id = ?", datos.itemCocina());
+        assert409SinCodigo(post("/items/" + datos.itemCocina() + "/entregar", mozo, Map.of()));
+    }
+
+    @Test
+    void entregar_itemInexistente404YCuentaCerrada409() {
+        Datos datos = crearCuentaConComanda();
+        prepararListo(datos.itemCocina());
+        String mozo = token("mozo");
+
+        assertThat(post("/items/999999/entregar", mozo, Map.of()).getStatusCode().value()).isEqualTo(404);
+        jdbc.update("UPDATE cuentas SET estado = 'PAGADA', fecha_cierre = fecha_apertura + interval '1 second' WHERE id = ?", datos.cuenta());
+        assert409SinCodigo(post("/items/" + datos.itemCocina() + "/entregar", mozo, Map.of()));
+    }
+
+    @Test
+    void seguridad_soloMozoConsultaYEntrega() {
+        Datos datos = crearCuentaConComanda();
+        prepararListo(datos.itemCocina());
+        for (String usuario : List.of("admin", "cocina", "barra")) {
+            String token = token(usuario);
+            assertThat(get("/cuentas/" + datos.cuenta() + "/items", token).getStatusCode().value()).isEqualTo(403);
+            assertThat(post("/items/" + datos.itemCocina() + "/entregar", token, Map.of()).getStatusCode().value())
+                    .isEqualTo(403);
+        }
+        assertThat(get("/cuentas/" + datos.cuenta() + "/items", null).getStatusCode().value()).isEqualTo(401);
+        assertThat(post("/items/" + datos.itemCocina() + "/entregar", null, Map.of()).getStatusCode().value())
+                .isEqualTo(401);
+    }
+
+    @Test
+    void entregar_cualquierMozoPuedeOperarLaCuenta() {
+        Datos datos = crearCuentaConComanda();
+        prepararListo(datos.itemCocina());
+        jdbc.update("INSERT INTO usuarios (nombre, nombre_usuario, password_hash, rol) "
+                + "SELECT 'Mozo Dos', 'mozo2', password_hash, 'MOZO' FROM usuarios WHERE nombre_usuario = 'mozo'");
+
+        assertThat(post("/items/" + datos.itemCocina() + "/entregar", token("mozo2"), Map.of())
+                .getStatusCode().value()).isEqualTo(200);
+    }
+
+    private Datos crearCuentaConComanda() {
+        Long cuenta = abrirCuenta();
+        Long hamburguesa = jdbc.queryForObject("SELECT id FROM productos WHERE nombre = 'Hamburguesa completa'", Long.class);
+        Long gaseosa = jdbc.queryForObject("SELECT id FROM productos WHERE nombre = 'Gaseosa'", Long.class);
+        ResponseEntity<String> respuesta = post("/cuentas/" + cuenta + "/comandas", token("mozo"),
+                Map.of("items", List.of(Map.of("productoId", hamburguesa, "cantidad", 2, "observacion", "sin cebolla"),
+                        Map.of("productoId", gaseosa, "cantidad", 1))));
+        assertThat(respuesta.getStatusCode().value()).isEqualTo(201);
+        return new Datos(cuenta, JsonPath.<Number>read(respuesta.getBody(), "$.id").longValue(),
+                JsonPath.<Number>read(respuesta.getBody(), "$.items[0].id").longValue());
+    }
+
+    private Long abrirCuenta() {
+        Long mesa = jdbc.queryForObject("SELECT id FROM mesas WHERE numero = 7", Long.class);
+        ResponseEntity<String> respuesta = post("/cuentas", token("mozo"), Map.of("mesaId", mesa));
+        return JsonPath.<Number>read(respuesta.getBody(), "$.cuentaId").longValue();
+    }
+
+    private void prepararListo(Long itemId) {
+        jdbc.update("UPDATE items_comanda SET estado = 'LISTO', fecha_preparacion = now() - interval '5 minutes', "
+                + "fecha_listo = now() WHERE id = ?", itemId);
+    }
+
+    private void assert409SinCodigo(ResponseEntity<String> respuesta) {
+        assertThat(respuesta.getStatusCode().value()).isEqualTo(409);
+        assertThat(respuesta.getBody()).doesNotContain("\"codigo\"");
+    }
+
+    private ResponseEntity<String> get(String url, String token) {
+        return exchange(url, HttpMethod.GET, token, null);
+    }
+
+    private ResponseEntity<String> post(String url, String token, Object body) {
+        return exchange(url, HttpMethod.POST, token, body);
+    }
+
+    private ResponseEntity<String> exchange(String url, HttpMethod method, String token, Object body) {
+        HttpHeaders headers = new HttpHeaders();
+        if (token != null) headers.setBearerAuth(token);
+        return rest.exchange(url, method, new HttpEntity<>(body, headers), String.class);
+    }
+
+    private String token(String usuario) {
+        ResponseEntity<String> respuesta = post("/auth/login", null,
+                Map.of("usuario", usuario, "contrasena", "1234"));
+        assertThat(respuesta.getStatusCode().value()).isEqualTo(200);
+        return JsonPath.read(respuesta.getBody(), "$.token");
+    }
+
+    private record Datos(Long cuenta, Long comanda, Long itemCocina) {}
+}

@@ -4,7 +4,7 @@ import { Observable } from 'rxjs';
 import { delay, of, throwError } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { LoginRequest, LoginResponse } from '../auth/auth.models';
-import { AbrirMesaRequest, AnularCuentaRequest, CambiarEstadoItemRequest, ComandaResponse, CrearComandaRequest, Destino, ItemPreparacion, KpiMesas, KpiPreparacion, MesaResumen, Producto } from './api.models';
+import { AbrirMesaRequest, AnularCuentaRequest, CambiarEstadoItemRequest, ComandaResponse, CrearComandaRequest, Destino, ItemPreparacion, ItemSeguimiento, KpiMesas, KpiPreparacion, MesaResumen, Producto } from './api.models';
 
 @Injectable({ providedIn: 'root' })
 export class ApiService {
@@ -34,9 +34,10 @@ export class ApiService {
     { id: 4, nombre: 'Porción de papas', precio: 7000, destino: 'COCINA', destinoPropio: null, categoriaId: 2, categoriaNombre: 'Comidas', fechaBaja: null },
   ];
   private readonly mockNumeroComanda = new Map<number, number>();
+  private readonly mockFechasEntrega = new Map<number, string>();
   private mockItems: ItemPreparacion[] = [
     { id: 1, comandaId: 201, numeroComanda: 1, mesaNumero: 2, nombreProducto: 'Hamburguesa completa', precioUnitario: 14000, cantidad: 2, observacion: 'Una sin cebolla', estado: 'PENDIENTE', destino: 'COCINA', fechaEnvio: new Date(Date.now() - 9 * 60000).toISOString(), fechaPreparacion: null, fechaListo: null },
-    { id: 2, comandaId: 202, numeroComanda: 1, mesaNumero: 4, nombreProducto: 'Porción de papas', precioUnitario: 7000, cantidad: 1, observacion: null, estado: 'EN_PREPARACION', destino: 'COCINA', fechaEnvio: new Date(Date.now() - 6 * 60000).toISOString(), fechaPreparacion: new Date(Date.now() - 4 * 60000).toISOString(), fechaListo: null },
+    { id: 2, comandaId: 202, numeroComanda: 1, mesaNumero: 4, nombreProducto: 'Porción de papas', precioUnitario: 7000, cantidad: 1, observacion: null, estado: 'LISTO', destino: 'COCINA', fechaEnvio: new Date(Date.now() - 6 * 60000).toISOString(), fechaPreparacion: new Date(Date.now() - 4 * 60000).toISOString(), fechaListo: new Date(Date.now() - 60000).toISOString() },
     { id: 3, comandaId: 203, numeroComanda: 2, mesaNumero: 7, nombreProducto: 'Pizza especial', precioUnitario: 12500, cantidad: 1, observacion: 'Masa bien cocida', estado: 'PENDIENTE', destino: 'COCINA', fechaEnvio: new Date(Date.now() - 3 * 60000).toISOString(), fechaPreparacion: null, fechaListo: null },
     { id: 4, comandaId: 201, numeroComanda: 1, mesaNumero: 2, nombreProducto: 'Cerveza pinta', precioUnitario: 6500, cantidad: 2, observacion: null, estado: 'PENDIENTE', destino: 'BARRA', fechaEnvio: new Date(Date.now() - 9 * 60000).toISOString(), fechaPreparacion: null, fechaListo: null },
     { id: 5, comandaId: 202, numeroComanda: 1, mesaNumero: 4, nombreProducto: 'Gaseosa', precioUnitario: 3500, cantidad: 3, observacion: 'Dos sin hielo', estado: 'EN_PREPARACION', destino: 'BARRA', fechaEnvio: new Date(Date.now() - 5 * 60000).toISOString(), fechaPreparacion: new Date(Date.now() - 3 * 60000).toISOString(), fechaListo: null },
@@ -158,12 +159,14 @@ export class ApiService {
       const numero = (this.mockNumeroComanda.get(cuentaId) ?? 0) + 1;
       this.mockNumeroComanda.set(cuentaId, numero);
       this.actualizarMesaMock({ ...mesa, estadoCuenta: 'ABIERTA' });
+      const comandaId = Date.now();
+      const fechaEnvio = new Date().toISOString();
       const respuesta: ComandaResponse = {
-        id: Date.now(),
+        id: comandaId,
         cuentaId,
         estadoCuenta: 'ABIERTA',
         numero,
-        fechaEnvio: new Date().toISOString(),
+        fechaEnvio,
         items: request.items.map((linea, indice) => {
           const producto = productos[indice]!;
           return {
@@ -178,6 +181,24 @@ export class ApiService {
           };
         }),
       };
+      this.mockItems = [
+        ...this.mockItems,
+        ...respuesta.items.map((item) => ({
+          id: item.id,
+          comandaId,
+          numeroComanda: numero,
+          mesaNumero: mesa.numero,
+          nombreProducto: item.nombreProducto,
+          precioUnitario: item.precioUnitario,
+          cantidad: item.cantidad,
+          observacion: item.observacion,
+          estado: item.estado,
+          destino: item.destino,
+          fechaEnvio,
+          fechaPreparacion: null,
+          fechaListo: null,
+        })),
+      ];
       return of(respuesta).pipe(delay(this.mockDelayMs));
     }
     return this.post<ComandaResponse, CrearComandaRequest>(`cuentas/${cuentaId}/comandas`, request);
@@ -229,6 +250,35 @@ export class ApiService {
     return this.patch<ItemPreparacion, CambiarEstadoItemRequest>(`preparacion/items/${itemId}/estado`, { estado });
   }
 
+  obtenerItemsCuenta(cuentaId: number): Observable<ItemSeguimiento[]> {
+    if (environment.useMocks) {
+      const mesa = this.mockMesas.find((actual) => actual.cuentaId === cuentaId);
+      if (!mesa) return throwError(() => ({ status: 404, error: { mensaje: 'La cuenta no existe.' } }));
+      const items = this.mockItems
+        .filter((item) => item.mesaNumero === mesa.numero)
+        .sort((a, b) => a.fechaEnvio.localeCompare(b.fechaEnvio) || a.comandaId - b.comandaId || a.id - b.id)
+        .map((item) => this.aItemSeguimiento(item, cuentaId));
+      return of(structuredClone(items)).pipe(delay(this.mockDelayMs));
+    }
+    return this.get<ItemSeguimiento[]>(`cuentas/${cuentaId}/items`);
+  }
+
+  entregarItem(itemId: number): Observable<ItemSeguimiento> {
+    if (environment.useMocks) {
+      const item = this.mockItems.find((actual) => actual.id === itemId);
+      if (!item) return throwError(() => ({ status: 404, error: { mensaje: 'No se encontró el ítem.' } }));
+      if (item.estado !== 'LISTO') return throwError(() => ({ status: 409, error: { mensaje: 'Solo se puede entregar un ítem listo.' } }));
+      const mesa = this.mockMesas.find((actual) => actual.numero === item.mesaNumero && actual.cuentaId !== null);
+      if (!mesa?.cuentaId) return throwError(() => ({ status: 409, error: { mensaje: 'No se pueden entregar ítems de una cuenta cerrada.' } }));
+      const fechaEntrega = new Date().toISOString();
+      const actualizado: ItemPreparacion = { ...item, estado: 'ENTREGADO' };
+      this.mockItems = this.mockItems.map((actual) => actual.id === itemId ? actualizado : actual);
+      this.mockFechasEntrega.set(itemId, fechaEntrega);
+      return of(this.aItemSeguimiento(actualizado, mesa.cuentaId)).pipe(delay(this.mockDelayMs));
+    }
+    return this.post<ItemSeguimiento>(`items/${itemId}/entregar`, {});
+  }
+
   private url(endpoint: string): string {
     const cleanEndpoint = endpoint.replace(/^\/+/, '');
     return `${this.baseUrl}/${cleanEndpoint}`;
@@ -236,5 +286,25 @@ export class ApiService {
 
   private actualizarMesaMock(actualizada: MesaResumen): void {
     this.mockMesas = this.mockMesas.map((mesa) => mesa.id === actualizada.id ? actualizada : mesa);
+  }
+
+
+  private aItemSeguimiento(item: ItemPreparacion, cuentaId: number): ItemSeguimiento {
+    return {
+      id: item.id,
+      cuentaId,
+      comandaId: item.comandaId,
+      numeroComanda: item.numeroComanda,
+      mesaNumero: item.mesaNumero,
+      nombreProducto: item.nombreProducto,
+      cantidad: item.cantidad,
+      observacion: item.observacion,
+      estado: item.estado,
+      destino: item.destino,
+      fechaEnvio: item.fechaEnvio,
+      fechaPreparacion: item.fechaPreparacion,
+      fechaListo: item.fechaListo,
+      fechaEntrega: this.mockFechasEntrega.get(item.id) ?? null,
+    };
   }
 }
