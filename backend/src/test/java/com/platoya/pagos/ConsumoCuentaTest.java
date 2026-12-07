@@ -4,6 +4,7 @@ import static com.platoya.pagos.CasoAnalisis.monto;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.math.BigDecimal;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
@@ -110,6 +111,25 @@ class ConsumoCuentaTest {
         assertThat(respuesta.getStatusCode().value()).isEqualTo(200);
         assertThat(JsonPath.<Integer>read(respuesta.getBody(), "$.itemsPendientes")).isEqualTo(2);
         assertThat(monto(respuesta.getBody(), "$.total")).isEqualByComparingTo("72000");
+    }
+
+    @Test
+    void consumo_cuentaPagadaMuestraElPago() {
+        Caso datos = caso.armar(EstadoItem.ANULADO, true);
+        assertThat(caso.post("/cuentas/" + datos.cuenta() + "/pago", caso.token("admin"),
+                "{\"medioPago\": \"QR\", \"monto\": 65000.00}").getStatusCode().value()).isEqualTo(201);
+
+        ResponseEntity<String> respuesta = consumo(datos.cuenta(), "mozo");
+
+        assertThat(respuesta.getStatusCode().value()).isEqualTo(200);
+        String json = respuesta.getBody();
+        assertThat(JsonPath.<String>read(json, "$.estado")).isEqualTo("PAGADA");
+        assertThat(OffsetDateTime.parse(JsonPath.read(json, "$.fechaCierre")))
+                .isAtSameInstantAs(OffsetDateTime.parse(JsonPath.read(json, "$.pago.fechaPago")));
+        assertThat(monto(json, "$.pago.monto")).isEqualByComparingTo("65000");
+        assertThat(json).contains("\"monto\":65000.00");
+        assertThat(JsonPath.<String>read(json, "$.pago.medioPago")).isEqualTo("QR");
+        assertThat(JsonPath.<String>read(json, "$.pago.registradoPorNombre")).isEqualTo("Ana Administración");
     }
 
     @Test
