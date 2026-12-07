@@ -14,6 +14,7 @@ export const routes: Routes = [
       { path: 'catalogo', canActivate: [roleGuard(['ADMIN'])], loadComponent: () => import('./features/catalogo/catalogo-page').then((m) => m.CatalogoPage) },
       { path: 'mozo/cuentas/:cuentaId/comanda', canActivate: [roleGuard(['MOZO'])], loadComponent: () => import('./features/mozo/comanda-page').then((m) => m.ComandaPage) },
       { path: 'mozo/cuentas/:cuentaId/items', canActivate: [roleGuard(['MOZO', 'ADMIN'])], loadComponent: () => import('./features/mozo/seguimiento-page').then((m) => m.SeguimientoPage) },
+      { path: 'mozo/cuentas/:cuentaId/cuenta', canActivate: [roleGuard(['MOZO', 'ADMIN'])], loadComponent: () => import('./features/mozo/cuenta-page').then((m) => m.CuentaPage) },
       { path: '', pathMatch: 'full', redirectTo: 'mozo' },
     ],
   },
