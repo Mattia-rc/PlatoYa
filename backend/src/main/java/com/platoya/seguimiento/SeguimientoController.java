@@ -9,7 +9,6 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@PreAuthorize("hasRole('MOZO')")
 public class SeguimientoController {
 
     private final SeguimientoService servicio;
@@ -19,11 +18,13 @@ public class SeguimientoController {
     }
 
     @GetMapping("/cuentas/{cuentaId}/items")
+    @PreAuthorize("hasAnyRole('MOZO', 'ADMIN')")
     public List<ItemSeguimientoResponse> listar(@PathVariable Long cuentaId) {
         return servicio.listar(cuentaId);
     }
 
     @PostMapping("/items/{itemId}/entregar")
+    @PreAuthorize("hasRole('MOZO')")
     public ItemSeguimientoResponse entregar(@PathVariable Long itemId) {
         return servicio.entregar(itemId);
     }

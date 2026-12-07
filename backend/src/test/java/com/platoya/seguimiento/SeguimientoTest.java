@@ -119,10 +119,10 @@ class SeguimientoTest {
     }
 
     @Test
-    void seguridad_soloMozoConsultaYEntrega() {
+    void seguridad_cocinaYBarraNoConsultanNiEntregan() {
         Datos datos = crearCuentaConComanda();
         prepararListo(datos.itemCocina());
-        for (String usuario : List.of("admin", "cocina", "barra")) {
+        for (String usuario : List.of("cocina", "barra")) {
             String token = token(usuario);
             assertThat(get("/cuentas/" + datos.cuenta() + "/items", token).getStatusCode().value()).isEqualTo(403);
             assertThat(post("/items/" + datos.itemCocina() + "/entregar", token, Map.of()).getStatusCode().value())
@@ -131,6 +131,23 @@ class SeguimientoTest {
         assertThat(get("/cuentas/" + datos.cuenta() + "/items", null).getStatusCode().value()).isEqualTo(401);
         assertThat(post("/items/" + datos.itemCocina() + "/entregar", null, Map.of()).getStatusCode().value())
                 .isEqualTo(401);
+    }
+
+    @Test
+    void seguridad_adminConsultaPeroNoEntrega() {
+        Datos datos = crearCuentaConComanda();
+        prepararListo(datos.itemCocina());
+        String admin = token("admin");
+
+        ResponseEntity<String> respuesta = get("/cuentas/" + datos.cuenta() + "/items", admin);
+
+        assertThat(respuesta.getStatusCode().value()).isEqualTo(200);
+        assertThat(JsonPath.<Number>read(respuesta.getBody(), "$[0].id").longValue()).isEqualTo(datos.itemCocina());
+        assertThat(JsonPath.<String>read(respuesta.getBody(), "$[0].estado")).isEqualTo("LISTO");
+        assertThat(post("/items/" + datos.itemCocina() + "/entregar", admin, Map.of()).getStatusCode().value())
+                .isEqualTo(403);
+        assertThat(jdbc.queryForObject("SELECT estado FROM items_comanda WHERE id = ?", String.class,
+                datos.itemCocina())).isEqualTo("LISTO");
     }
 
     @Test
