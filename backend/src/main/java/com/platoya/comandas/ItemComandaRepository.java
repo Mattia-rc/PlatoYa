@@ -28,7 +28,7 @@ public interface ItemComandaRepository extends JpaRepository<ItemComanda, Long> 
     long tiempoPromedioPreparacionMinutos(String destino);
 
     @Query("select i from ItemComanda i join fetch i.comanda c join fetch c.cuenta cu join fetch cu.mesa "
-            + "where cu.id = :cuentaId order by c.fechaEnvio, c.id, i.id")
+            + "left join fetch i.anuladoPor where cu.id = :cuentaId order by c.fechaEnvio, c.id, i.id")
     List<ItemComanda> findByCuentaIdOrdenados(Long cuentaId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)

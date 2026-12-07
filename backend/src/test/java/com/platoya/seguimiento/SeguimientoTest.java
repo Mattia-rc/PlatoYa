@@ -2,6 +2,8 @@ package com.platoya.seguimiento;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.time.OffsetDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
 
@@ -59,6 +61,39 @@ class SeguimientoTest {
                 .containsExactly("LISTO", "PENDIENTE", "PENDIENTE");
         assertThat(JsonPath.<Number>read(respuesta.getBody(), "$[0].cuentaId").longValue()).isEqualTo(datos.cuenta());
         assertThat(JsonPath.<Number>read(respuesta.getBody(), "$[0].mesaNumero").intValue()).isEqualTo(7);
+    }
+
+    @Test
+    void listar_muestraTrazabilidadDelItemAnuladoSinCambiarElOrden() {
+        Datos datos = crearCuentaConComanda();
+        Long gaseosa = jdbc.queryForObject("SELECT id FROM productos WHERE nombre = 'Gaseosa'", Long.class);
+        ResponseEntity<String> segunda = post("/cuentas/" + datos.cuenta() + "/comandas", token("mozo"),
+                Map.of("items", List.of(Map.of("productoId", gaseosa, "cantidad", 1))));
+        Long segundaComanda = JsonPath.<Number>read(segunda.getBody(), "$.id").longValue();
+        OffsetDateTime base = OffsetDateTime.now().truncatedTo(ChronoUnit.MICROS).minusMinutes(10);
+        jdbc.update("UPDATE items_comanda SET estado = 'ANULADO', fecha_preparacion = ?, fecha_anulacion = ?, "
+                + "anulado_por_id = (SELECT id FROM usuarios WHERE nombre_usuario = 'mozo'), "
+                + "motivo_anulacion = 'cliente desiste', merma = true WHERE id = ?",
+                base.plusMinutes(1), base.plusMinutes(2), datos.itemCocina());
+
+        ResponseEntity<String> respuesta = get("/cuentas/" + datos.cuenta() + "/items", token("admin"));
+
+        assertThat(respuesta.getStatusCode().value()).isEqualTo(200);
+        assertThat(JsonPath.<List<Number>>read(respuesta.getBody(), "$[*].comandaId"))
+                .extracting(Number::longValue).containsExactly(datos.comanda(), datos.comanda(), segundaComanda);
+        assertThat(JsonPath.<Number>read(respuesta.getBody(), "$[0].id").longValue()).isEqualTo(datos.itemCocina());
+        assertThat(JsonPath.<String>read(respuesta.getBody(), "$[0].estado")).isEqualTo("ANULADO");
+        assertThat(OffsetDateTime.parse(JsonPath.read(respuesta.getBody(), "$[0].fechaAnulacion")))
+                .isAtSameInstantAs(base.plusMinutes(2));
+        assertThat(JsonPath.<String>read(respuesta.getBody(), "$[0].anuladoPorNombre")).isEqualTo("Martín Mozo");
+        assertThat(JsonPath.<String>read(respuesta.getBody(), "$[0].motivoAnulacion")).isEqualTo("cliente desiste");
+        assertThat(JsonPath.<Boolean>read(respuesta.getBody(), "$[0].merma")).isTrue();
+        for (int i = 1; i <= 2; i++) {
+            assertThat(JsonPath.<Object>read(respuesta.getBody(), "$[" + i + "].fechaAnulacion")).isNull();
+            assertThat(JsonPath.<Object>read(respuesta.getBody(), "$[" + i + "].anuladoPorNombre")).isNull();
+            assertThat(JsonPath.<Object>read(respuesta.getBody(), "$[" + i + "].motivoAnulacion")).isNull();
+            assertThat(JsonPath.<Boolean>read(respuesta.getBody(), "$[" + i + "].merma")).isFalse();
+        }
     }
 
     @Test
