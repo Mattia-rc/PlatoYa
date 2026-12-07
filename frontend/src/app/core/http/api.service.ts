@@ -5,6 +5,9 @@ import { delay, of, throwError } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { LoginRequest, LoginResponse, SessionUser } from '../auth/auth.models';
 import { AbrirMesaRequest, AnularCuentaRequest, AnularItemRequest, CambiarEstadoItemRequest, ComandaResponse, CrearComandaRequest, Destino, ItemPreparacion, ItemSeguimiento, KpiMesas, KpiPreparacion, MesaResumen, Producto } from './api.models';
+import { CuentaConsumo, LineaConsumo, PagoResumen, RegistrarPagoRequest } from './api.models';
+
+interface CuentaPagadaMock { mesaId: number; mesaNumero: number; fechaApertura: string; fechaCuentaPedida: string | null; fechaCierre: string; pago: PagoResumen; lineas: LineaConsumo[]; }
 
 @Injectable({ providedIn: 'root' })
 export class ApiService {
@@ -37,6 +40,8 @@ export class ApiService {
   private readonly mockFechasEntrega = new Map<number, string>();
   private readonly mockAnulaciones = new Map<number, Pick<ItemSeguimiento, 'fechaAnulacion' | 'anuladoPorNombre' | 'motivoAnulacion' | 'merma'>>();
   private readonly mockCuentaPorItem = new Map<number, number>([[1, 101], [2, 102], [3, 103], [4, 101], [5, 102]]);
+  // mockMesas solo guarda las cuentas activas: las pagadas se consultan desde acá.
+  private readonly mockCuentasPagadas = new Map<number, CuentaPagadaMock>();
   private mockItems: ItemPreparacion[] = [
     { id: 1, comandaId: 201, numeroComanda: 1, mesaNumero: 2, nombreProducto: 'Hamburguesa completa', precioUnitario: 14000, cantidad: 2, observacion: 'Una sin cebolla', estado: 'PENDIENTE', destino: 'COCINA', fechaEnvio: new Date(Date.now() - 9 * 60000).toISOString(), fechaPreparacion: null, fechaListo: null },
     { id: 2, comandaId: 202, numeroComanda: 1, mesaNumero: 4, nombreProducto: 'Porción de papas', precioUnitario: 7000, cantidad: 1, observacion: null, estado: 'LISTO', destino: 'COCINA', fechaEnvio: new Date(Date.now() - 6 * 60000).toISOString(), fechaPreparacion: new Date(Date.now() - 4 * 60000).toISOString(), fechaListo: new Date(Date.now() - 60000).toISOString() },
@@ -311,6 +316,63 @@ export class ApiService {
     return this.post<ItemSeguimiento, AnularItemRequest>(`items/${itemId}/anular`, { motivo });
   }
 
+  obtenerConsumoCuenta(cuentaId: number): Observable<CuentaConsumo> {
+    if (environment.useMocks) {
+      const usuario = this.usuarioMock();
+      if (!usuario) return throwError(() => ({ status: 401, error: { mensaje: 'Tenés que iniciar sesión.' } }));
+      if (usuario.rol === 'COCINA' || usuario.rol === 'BARRA') {
+        return throwError(() => ({ status: 403, error: { mensaje: 'No tenés permiso para realizar esta operación.' } }));
+      }
+      const consumo = this.consumoMock(cuentaId);
+      if (!consumo) return throwError(() => ({ status: 404, error: { mensaje: 'La cuenta no existe.' } }));
+      return of(consumo).pipe(delay(this.mockDelayMs));
+    }
+    return this.get<CuentaConsumo>(`cuentas/${cuentaId}/consumo`);
+  }
+
+  registrarPago(cuentaId: number, request: RegistrarPagoRequest): Observable<CuentaConsumo> {
+    if (environment.useMocks) {
+      const usuario = this.usuarioMock();
+      if (!usuario) return throwError(() => ({ status: 401, error: { mensaje: 'Tenés que iniciar sesión.' } }));
+      if (usuario.rol !== 'ADMIN') {
+        return throwError(() => ({ status: 403, error: { mensaje: 'No tenés permiso para realizar esta operación.' } }));
+      }
+      const consumo = this.consumoMock(cuentaId);
+      if (!consumo) return throwError(() => ({ status: 404, error: { mensaje: 'La cuenta no existe.' } }));
+      if (consumo.estado === 'PAGADA') {
+        return throwError(() => ({ status: 409, error: { mensaje: 'La cuenta ya tiene un pago registrado.', codigo: 'RN-26' } }));
+      }
+      if (consumo.estado === 'ABIERTA') {
+        return throwError(() => ({ status: 409, error: { mensaje: 'Solo se puede registrar el pago de una cuenta pedida.' } }));
+      }
+      if (!consumo.lineas.some((linea) => linea.estado !== 'ANULADO')) {
+        return throwError(() => ({ status: 409, error: { mensaje: 'La cuenta no tiene consumos para cobrar. Si corresponde, anulala.' } }));
+      }
+      const pendientes = consumo.itemsPendientes;
+      if (pendientes > 0) {
+        const faltan = pendientes === 1 ? 'queda 1 ítem' : `quedan ${pendientes} ítems`;
+        return throwError(() => ({ status: 409, error: { mensaje: `No se puede registrar el pago: ${faltan} sin entregar ni anular.`, codigo: 'RN-25' } }));
+      }
+      if (Math.round(request.monto * 100) !== Math.round(consumo.total * 100)) {
+        return throwError(() => ({ status: 409, error: { mensaje: 'El monto no coincide con el total actual de la cuenta. Revisá el total y volvé a confirmar.', codigo: 'RN-26' } }));
+      }
+      const fecha = new Date().toISOString();
+      this.mockCuentasPagadas.set(cuentaId, {
+        mesaId: consumo.mesaId,
+        mesaNumero: consumo.mesaNumero,
+        fechaApertura: consumo.fechaApertura,
+        fechaCuentaPedida: consumo.fechaCuentaPedida,
+        fechaCierre: fecha,
+        pago: { monto: consumo.total, medioPago: request.medioPago, fechaPago: fecha, registradoPorNombre: usuario.nombre },
+        lineas: consumo.lineas,
+      });
+      const mesa = this.mockMesas.find((item) => item.cuentaId === cuentaId)!;
+      this.actualizarMesaMock({ ...mesa, estado: 'OCUPADA', cuentaId: null, estadoCuenta: null });
+      return of(this.consumoMock(cuentaId)!).pipe(delay(this.mockDelayMs));
+    }
+    return this.post<CuentaConsumo, RegistrarPagoRequest>(`cuentas/${cuentaId}/pago`, request);
+  }
+
   private url(endpoint: string): string {
     const cleanEndpoint = endpoint.replace(/^\/+/, '');
     return `${this.baseUrl}/${cleanEndpoint}`;
@@ -347,6 +409,57 @@ export class ApiService {
       motivoAnulacion: null,
       merma: false,
       ...this.mockAnulaciones.get(item.id),
+    };
+  }
+
+  // abrirMesa del mock reutiliza el id 100 + mesaId: una cuenta activa tiene prioridad sobre una pagada con ese id.
+  private consumoMock(cuentaId: number): CuentaConsumo | null {
+    const mesa = this.mockMesas.find((item) => item.cuentaId === cuentaId);
+    const pagada = this.mockCuentasPagadas.get(cuentaId);
+    if (!mesa?.estadoCuenta && pagada) {
+      const consumo: CuentaConsumo = {
+        cuentaId,
+        mesaId: pagada.mesaId,
+        mesaNumero: pagada.mesaNumero,
+        estado: 'PAGADA',
+        fechaApertura: pagada.fechaApertura,
+        fechaCuentaPedida: pagada.fechaCuentaPedida,
+        fechaCierre: pagada.fechaCierre,
+        lineas: pagada.lineas,
+        total: pagada.pago.monto,
+        itemsPendientes: 0,
+        pago: pagada.pago,
+      };
+      return structuredClone(consumo);
+    }
+    if (!mesa || !mesa.estadoCuenta) return null;
+    const items = this.mockItems
+      .filter((item) => this.mockCuentaPorItem.get(item.id) === cuentaId)
+      .sort((a, b) => a.fechaEnvio.localeCompare(b.fechaEnvio) || a.comandaId - b.comandaId || a.id - b.id);
+    const lineas: LineaConsumo[] = items.map((item) => ({
+      itemId: item.id,
+      numeroComanda: item.numeroComanda,
+      nombreProducto: item.nombreProducto,
+      cantidad: item.cantidad,
+      observacion: item.observacion,
+      precioUnitario: item.precioUnitario,
+      subtotal: item.estado === 'ANULADO' ? 0 : item.precioUnitario * item.cantidad,
+      estado: item.estado,
+      merma: this.mockAnulaciones.get(item.id)?.merma ?? false,
+    }));
+    const ahora = new Date().toISOString();
+    return {
+      cuentaId,
+      mesaId: mesa.id,
+      mesaNumero: mesa.numero,
+      estado: mesa.estadoCuenta,
+      fechaApertura: items[0]?.fechaEnvio ?? ahora,
+      fechaCuentaPedida: mesa.estadoCuenta === 'CUENTA_PEDIDA' ? ahora : null,
+      fechaCierre: null,
+      lineas,
+      total: lineas.reduce((total, linea) => total + linea.subtotal, 0),
+      itemsPendientes: items.filter((item) => item.estado === 'PENDIENTE' || item.estado === 'EN_PREPARACION' || item.estado === 'LISTO').length,
+      pago: null,
     };
   }
 }
