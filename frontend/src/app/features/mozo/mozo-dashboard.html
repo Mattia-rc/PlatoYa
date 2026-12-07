@@ -36,6 +36,7 @@
           <div class="account"><span>Cuenta {{ mesa.estadoCuenta === 'CUENTA_PEDIDA' ? 'pedida' : 'activa' }}</span><strong>#{{ mesa.cuentaId }}</strong></div>
           <div class="card-actions">
             <p-button label="Ver pedido" icon="pi pi-eye" severity="secondary" [outlined]="true" [routerLink]="['/mozo/cuentas', mesa.cuentaId, 'items']" [queryParams]="{ mesa: mesa.numero }" [disabled]="mesaProcesando() === mesa.id" />
+            <p-button label="Ver cuenta" icon="pi pi-wallet" severity="secondary" [outlined]="true" [routerLink]="['/mozo/cuentas', mesa.cuentaId, 'cuenta']" [queryParams]="{ mesa: mesa.numero }" [disabled]="mesaProcesando() === mesa.id" />
             @if (auth.currentUser()?.rol === 'MOZO') {
               <p-button label="Cargar comanda" icon="pi pi-plus-circle" [routerLink]="['/mozo/cuentas', mesa.cuentaId, 'comanda']" [queryParams]="{ mesa: mesa.numero }" [disabled]="mesaProcesando() === mesa.id" />
             }
