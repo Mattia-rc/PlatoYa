@@ -110,3 +110,31 @@ export interface CambiarEstadoItemRequest { estado: 'EN_PREPARACION' | 'LISTO'; 
 export interface Usuario { id: number; nombre: string; usuario: string; rol: UserRole; fechaBaja: string | null; }
 export interface UsuarioAltaRequest { nombre: string; usuario: string; contrasena: string; rol: UserRole; }
 export interface UsuarioModificacionRequest { nombre: string; rol: UserRole; contrasena?: string; }
+
+export type MedioPago = 'EFECTIVO' | 'DEBITO' | 'CREDITO' | 'TRANSFERENCIA' | 'QR';
+export interface LineaConsumo {
+  itemId: number;
+  numeroComanda: number;
+  nombreProducto: string;
+  cantidad: number;
+  observacion: string | null;
+  precioUnitario: number;
+  subtotal: number;
+  estado: EstadoItem;
+  merma: boolean;
+}
+export interface PagoResumen { monto: number; medioPago: MedioPago; fechaPago: string; registradoPorNombre: string; }
+export interface CuentaConsumo {
+  cuentaId: number;
+  mesaId: number;
+  mesaNumero: number;
+  estado: EstadoCuenta;
+  fechaApertura: string;
+  fechaCuentaPedida: string | null;
+  fechaCierre: string | null;
+  lineas: LineaConsumo[];
+  total: number;
+  itemsPendientes: number;
+  pago: PagoResumen | null;
+}
+export interface RegistrarPagoRequest { medioPago: MedioPago; monto: number; }

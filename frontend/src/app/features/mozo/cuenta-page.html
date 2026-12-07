@@ -1,0 +1,83 @@
+<section class="page-header">
+  <div>
+    <a routerLink="/mozo" class="back-link"><i class="pi pi-angle-left"></i> Volver a mesas</a>
+    <p class="eyebrow">CUENTA</p>
+    <div class="title">
+      <h1>{{ mesaNumero() ? 'Mesa ' + mesaNumero() : 'Cuenta #' + cuentaId }}</h1>
+      @if (consumo(); as cuenta) { <p-tag [value]="etiquetaCuenta(cuenta.estado)" [severity]="severidadCuenta(cuenta.estado)" /> }
+    </div>
+  </div>
+  @if (!cuentaInexistente()) {
+    <p-button label="Ver pedido" icon="pi pi-eye" severity="secondary" [outlined]="true" [routerLink]="['/mozo/cuentas', cuentaId, 'items']" [queryParams]="{ mesa: mesaNumero() }" />
+  }
+</section>
+
+@if (avisoPago()) {
+  <div class="banner success" role="status"><i class="pi pi-check-circle"></i><span>Pago registrado.</span><p-button icon="pi pi-times" [text]="true" [rounded]="true" severity="secondary" ariaLabel="Cerrar aviso" (onClick)="avisoPago.set(false)" /></div>
+}
+@if (errorCarga()) { <div class="banner error" role="alert"><i class="pi pi-exclamation-circle"></i><span>{{ errorCarga() }}</span></div> }
+@if (errorAccion()) {
+  <div class="banner error action-error" role="alert"><i class="pi pi-exclamation-circle"></i><span>{{ errorAccion() }}</span><p-button icon="pi pi-times" [text]="true" [rounded]="true" severity="danger" ariaLabel="Cerrar aviso" (onClick)="errorAccion.set('')" /></div>
+}
+
+@if (cargando()) { <div class="center"><p-progress-spinner ariaLabel="Cargando cuenta" /></div> }
+@else if (cuentaInexistente()) { <div class="empty"><i class="pi pi-search"></i><h2>Cuenta no encontrada</h2><p>Regresá a las mesas para continuar.</p></div> }
+@else if (consumo(); as cuenta) {
+  <section class="card">
+    @if (!cuenta.lineas.length) {
+      <div class="empty"><i class="pi pi-receipt"></i><h2>Todavía no hay consumos</h2></div>
+    } @else {
+      <table class="consumo">
+        <thead><tr><th>Comanda</th><th>Ítem</th><th class="num">Cant.</th><th class="num">P. unit.</th><th>Estado</th><th class="num">Subtotal</th></tr></thead>
+        <tbody>
+          @for (linea of cuenta.lineas; track linea.itemId) {
+            <tr [class.anulado]="linea.estado === 'ANULADO'">
+              <td>N.º {{ linea.numeroComanda }}</td>
+              <td><span class="nombre">{{ linea.nombreProducto }}</span>@if (linea.merma) { <p-tag value="Merma" severity="warn" /> }@if (linea.observacion) { <small>{{ linea.observacion }}</small> }</td>
+              <td class="num">{{ linea.cantidad }}</td>
+              <td class="num">{{ linea.precioUnitario | currency }}</td>
+              <td><p-tag [value]="etiqueta(linea.estado)" [severity]="severidad(linea.estado)" /></td>
+              <td class="num"><span class="subtotal">{{ linea.subtotal | currency }}</span></td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    }
+    <div class="total"><span>Total</span><strong>{{ cuenta.total | currency }}</strong></div>
+  </section>
+
+  @if (cuenta.estado === 'PAGADA' && cuenta.pago; as pago) {
+    <section class="card pago">
+      <h2><i class="pi pi-wallet"></i> Pago registrado</h2>
+      <dl>
+        <div><dt>Monto</dt><dd>{{ pago.monto | currency }}</dd></div>
+        <div><dt>Medio</dt><dd>{{ etiquetaMedio(pago.medioPago) }}</dd></div>
+        <div><dt>Fecha</dt><dd>{{ pago.fechaPago | date:'dd/MM/yyyy HH:mm' }} h</dd></div>
+        <div><dt>Registró</dt><dd>{{ pago.registradoPorNombre }}</dd></div>
+      </dl>
+      <p class="mesa-ocupada"><i class="pi pi-info-circle"></i> El pago no libera la mesa: liberala desde Mesas cuando se retiren los clientes.</p>
+    </section>
+  } @else if (cuenta.estado === 'ANULADA') {
+    <p class="anulada"><i class="pi pi-ban"></i> Cuenta anulada</p>
+  } @else if (esAdmin()) {
+    <div class="acciones">
+      <p-button label="Registrar pago" icon="pi pi-wallet" [disabled]="motivoBloqueo() !== null" (onClick)="abrirPago()" />
+      @if (motivoBloqueo(); as motivo) { <p class="motivo">{{ motivo }}</p> }
+    </div>
+  }
+}
+
+<p-dialog header="Registrar pago" [visible]="dialogoPago()" (visibleChange)="cambiarVisibilidadPago($event)" [modal]="true" [closable]="!pagando()" [closeOnEscape]="!pagando()" [draggable]="false" [style]="{ width: '28rem' }">
+  <div class="form">
+    <p>Total a cobrar: <strong>{{ totalDialogo() | currency }}</strong></p>
+    @if (cambioDetectado()) {
+      <p class="aviso" role="alert"><i class="pi pi-exclamation-triangle"></i>{{ motivoBloqueo() ?? 'El total de la cuenta cambió. Cerrá este diálogo y volvé a abrirlo para cobrar el total actualizado.' }}</p>
+    }
+    <label for="medio-pago">Medio de pago</label>
+    <p-select inputId="medio-pago" [options]="mediosPago" optionLabel="label" optionValue="value" [ngModel]="medioPago()" (ngModelChange)="medioPago.set($event)" placeholder="Elegí el medio de pago" appendTo="body" />
+    <div class="dialog-actions">
+      <p-button label="Cancelar" severity="secondary" [outlined]="true" [disabled]="pagando()" (onClick)="cambiarVisibilidadPago(false)" />
+      <p-button label="Confirmar" icon="pi pi-check" [loading]="pagando()" [disabled]="!puedeConfirmar()" (onClick)="confirmarPago()" />
+    </div>
+  </div>
+</p-dialog>

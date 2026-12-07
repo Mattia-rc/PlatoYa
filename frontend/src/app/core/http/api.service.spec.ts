@@ -128,4 +128,79 @@ describe('ApiService en modo mock', () => {
     const items = await firstValueFrom(service.obtenerItemsCuenta(102));
     expect(items.find((item) => item.id === 5)?.estado).toBe('EN_PREPARACION');
   });
+
+  const entregar = async (itemId: number) => {
+    await firstValueFrom(service.cambiarEstadoItem(itemId, 'EN_PREPARACION'));
+    await firstValueFrom(service.cambiarEstadoItem(itemId, 'LISTO'));
+    await firstValueFrom(service.entregarItem(itemId));
+  };
+
+  it('arma el consumo de una cuenta con precio histórico, merma del anulado, total y pendientes en mocks', async () => {
+    iniciarSesion('MOZO');
+    await firstValueFrom(service.cambiarEstadoItem(1, 'EN_PREPARACION'));
+    await firstValueFrom(service.anularItem(1, 'cliente desiste'));
+
+    const consumo = await firstValueFrom(service.obtenerConsumoCuenta(101));
+
+    expect(consumo.estado).toBe('ABIERTA');
+    expect(consumo.mesaNumero).toBe(2);
+    const hamburguesa = consumo.lineas.find((linea) => linea.itemId === 1)!;
+    expect(hamburguesa.precioUnitario).toBe(14000);
+    expect(hamburguesa.subtotal).toBe(0);
+    expect(hamburguesa.merma).toBeTrue();
+    const cerveza = consumo.lineas.find((linea) => linea.itemId === 4)!;
+    expect(cerveza.subtotal).toBe(13000);
+    expect(consumo.total).toBe(13000);
+    expect(consumo.itemsPendientes).toBe(1);
+    expect(consumo.pago).toBeNull();
+  });
+
+  it('registra el pago como admin, deja la mesa ocupada sin cuenta y rechaza un segundo pago en mocks', async () => {
+    iniciarSesion('ADMIN');
+    await entregar(1);
+    await entregar(4);
+    await firstValueFrom(service.pedirCuenta(101));
+
+    const pagada = await firstValueFrom(service.registrarPago(101, { medioPago: 'QR', monto: 41000 }));
+
+    expect(pagada.estado).toBe('PAGADA');
+    expect(pagada.pago).toEqual(jasmine.objectContaining({ monto: 41000, medioPago: 'QR', registradoPorNombre: 'Ana Administración' }));
+    expect(pagada.fechaCierre).toBe(pagada.pago!.fechaPago);
+    const mesa = (await firstValueFrom(service.obtenerMesas())).find((item) => item.id === 2)!;
+    expect(mesa.estado).toBe('OCUPADA');
+    expect(mesa.cuentaId).toBeNull();
+    expect(mesa.estadoCuenta).toBeNull();
+
+    iniciarSesion('MOZO');
+    const consultada = await firstValueFrom(service.obtenerConsumoCuenta(101));
+    expect(consultada.estado).toBe('PAGADA');
+    expect(consultada.pago?.monto).toBe(41000);
+
+    iniciarSesion('ADMIN');
+    await expectAsync(firstValueFrom(service.registrarPago(101, { medioPago: 'EFECTIVO', monto: 41000 }))).toBeRejectedWith(
+      jasmine.objectContaining({ status: 409, error: { mensaje: 'La cuenta ya tiene un pago registrado.', codigo: 'RN-26' } }));
+  }, 10000);
+
+  it('rechaza el pago por rol, cuenta abierta, pendientes, monto distinto y falta de consumos en mocks', async () => {
+    iniciarSesion('MOZO');
+    await expectAsync(firstValueFrom(service.registrarPago(103, { medioPago: 'QR', monto: 12500 }))).toBeRejectedWith(
+      jasmine.objectContaining({ status: 403 }));
+
+    iniciarSesion('ADMIN');
+    await expectAsync(firstValueFrom(service.registrarPago(101, { medioPago: 'QR', monto: 41000 }))).toBeRejectedWith(
+      jasmine.objectContaining({ status: 409, error: { mensaje: 'Solo se puede registrar el pago de una cuenta pedida.' } }));
+
+    await firstValueFrom(service.pedirCuenta(101));
+    await expectAsync(firstValueFrom(service.registrarPago(101, { medioPago: 'QR', monto: 41000 }))).toBeRejectedWith(
+      jasmine.objectContaining({ status: 409, error: { mensaje: 'No se puede registrar el pago: quedan 2 ítems sin entregar ni anular.', codigo: 'RN-25' } }));
+
+    await entregar(1);
+    await entregar(4);
+    await expectAsync(firstValueFrom(service.registrarPago(101, { medioPago: 'QR', monto: 40999.99 }))).toBeRejectedWith(
+      jasmine.objectContaining({ status: 409, error: jasmine.objectContaining({ codigo: 'RN-26' }) }));
+
+    await firstValueFrom(service.anularItem(3, null));
+    await expectAsync(firstValueFrom(service.registrarPago(103, { medioPago: 'QR', monto: 0 }))).toBeRejectedWith(
+      jasmine.objectContaining({ status: 409, error: { mensaje: 'La cuenta no tiene consumos para cobrar. Si corresponde, anulala.' } }));
+  }, 10000);
 });

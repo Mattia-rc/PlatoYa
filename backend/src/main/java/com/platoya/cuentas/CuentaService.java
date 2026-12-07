@@ -78,8 +78,8 @@ public class CuentaService {
     public MesaResumen anular(Long cuentaId, Long usuarioId, String motivo) {
         Cuenta cuenta = buscarCuenta(cuentaId);
         cuenta.validarActivaParaAnular();
-        if (cuentas.tieneComandas(cuentaId)) {
-            throw new NegocioException("RN-08", "No se puede anular una cuenta que tiene comandas.");
+        if (cuentas.tieneItemsNoAnulados(cuentaId)) {
+            throw new NegocioException("RN-08", "No se puede anular una cuenta con consumos sin anular.");
         }
         cuenta.anular(usuarios.getReferenceById(usuarioId), motivo, ahora());
         return MesaResumen.de(cuenta.getMesa(), null);

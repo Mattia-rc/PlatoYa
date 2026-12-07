@@ -84,6 +84,18 @@ public class Cuenta {
         }
     }
 
+    public void pagar(OffsetDateTime fecha) {
+        switch (estado) {
+            case CUENTA_PEDIDA -> {
+                estado = EstadoCuenta.PAGADA;
+                fechaCierre = fecha;
+            }
+            case PAGADA -> throw new NegocioException("RN-26", "La cuenta ya tiene un pago registrado.");
+            case ABIERTA -> throw new NegocioException(null, "Solo se puede registrar el pago de una cuenta pedida.");
+            case ANULADA -> throw new NegocioException(null, "No se puede pagar una cuenta anulada.");
+        }
+    }
+
     public void anular(Usuario responsable, String motivo, OffsetDateTime fecha) {
         validarActivaParaAnular();
         estado = EstadoCuenta.ANULADA;
