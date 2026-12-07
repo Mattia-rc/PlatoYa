@@ -1,10 +1,13 @@
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
+import { DialogModule } from 'primeng/dialog';
 import { ProgressSpinnerModule } from 'primeng/progressspinner';
 import { TagModule } from 'primeng/tag';
+import { TextareaModule } from 'primeng/textarea';
 import { EMPTY, Subject } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { ApiService } from '../../core/http/api.service';
@@ -16,7 +19,7 @@ interface GrupoComanda { id: number; numero: number; fechaEnvio: string; items: 
 @Component({
   selector: 'app-seguimiento-page',
   standalone: true,
-  imports: [DatePipe, RouterLink, ButtonModule, ProgressSpinnerModule, TagModule],
+  imports: [DatePipe, FormsModule, RouterLink, ButtonModule, DialogModule, ProgressSpinnerModule, TagModule, TextareaModule],
   templateUrl: './seguimiento-page.html',
   styleUrl: './seguimiento-page.css',
 })
@@ -36,6 +39,17 @@ export class SeguimientoPage {
   protected readonly cuentaInexistente = signal(false);
   protected readonly procesando = signal<Set<number>>(new Set());
   protected readonly esAdmin = computed(() => this.auth.currentUser()?.rol === 'ADMIN');
+  protected readonly itemAAnular = signal<ItemSeguimiento | null>(null);
+  protected readonly motivo = signal('');
+  protected readonly anulando = signal(false);
+  // Se busca en items() para que un refresh con el diálogo abierto actualice el estado y la regla del motivo.
+  protected readonly itemDialogo = computed(() => {
+    const elegido = this.itemAAnular();
+    return elegido ? (this.items().find((item) => item.id === elegido.id) ?? elegido) : null;
+  });
+  protected readonly motivoObligatorio = computed(() => this.itemDialogo()?.fechaPreparacion != null);
+  protected readonly puedeConfirmar = computed(() =>
+    !this.anulando() && !(this.motivoObligatorio() && this.motivo().trim() === ''));
   protected readonly mesaNumero = computed(() => this.mesaQuery ?? this.items()[0]?.mesaNumero ?? null);
   protected readonly grupos = computed<GrupoComanda[]>(() => {
     const grupos = new Map<number, GrupoComanda>();
@@ -98,12 +112,58 @@ export class SeguimientoPage {
     });
   }
 
+  protected puedeAnular(item: ItemSeguimiento): boolean {
+    if (this.esAdmin()) return item.estado !== 'ANULADO';
+    return item.estado === 'PENDIENTE' || item.estado === 'EN_PREPARACION';
+  }
+
+  protected abrirAnulacion(item: ItemSeguimiento): void {
+    this.motivo.set('');
+    this.itemAAnular.set(item);
+  }
+
+  protected cambiarVisibilidadAnulacion(visible: boolean): void {
+    if (!visible) this.itemAAnular.set(null);
+  }
+
+  protected confirmarAnulacion(): void {
+    const item = this.itemDialogo();
+    if (!item || !this.puedeConfirmar()) return;
+    this.errorAccion.set('');
+    this.anulando.set(true);
+    this.procesando.update((actuales) => new Set(actuales).add(item.id));
+    this.api.anularItem(item.id, this.motivo().trim() || null).subscribe({
+      next: () => this.terminarAnulacion(item.id),
+      error: (error: HttpErrorResponse) => {
+        this.errorAccion.set(this.mensajeErrorAnulacion(error, item));
+        this.terminarAnulacion(item.id);
+      },
+    });
+  }
+
   protected etiqueta(estado: EstadoItem): string {
     return ({ PENDIENTE: 'Pendiente', EN_PREPARACION: 'En preparación', LISTO: 'Listo', ENTREGADO: 'Entregado', ANULADO: 'Anulado' })[estado];
   }
 
   protected severidad(estado: EstadoItem): 'secondary' | 'info' | 'success' | 'warn' | 'danger' {
     return ({ PENDIENTE: 'warn', EN_PREPARACION: 'info', LISTO: 'success', ENTREGADO: 'secondary', ANULADO: 'danger' } as const)[estado];
+  }
+
+  private terminarAnulacion(itemId: number): void {
+    this.anulando.set(false);
+    this.itemAAnular.set(null);
+    this.quitarProcesando(itemId);
+    this.refrescar$.next();
+  }
+
+  private mensajeErrorAnulacion(error: HttpErrorResponse, item: ItemSeguimiento): string {
+    if (error.status === 403) {
+      return 'Solo un administrador puede anular un ítem listo o entregado. Puede que el ítem haya cambiado de estado.';
+    }
+    if (error.status === 409 && error.error?.codigo === 'RN-17') {
+      return 'La preparación ya comenzó: indicá el motivo para anular el ítem.';
+    }
+    return error.error?.mensaje ?? `No se pudo anular ${item.nombreProducto}.`;
   }
 
   private quitarProcesando(itemId: number): void {

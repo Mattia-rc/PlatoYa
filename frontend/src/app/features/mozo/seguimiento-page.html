@@ -43,9 +43,14 @@
                 <p class="meta"><i [class]="item.destino === 'COCINA' ? 'pi pi-shop' : 'pi pi-glass' "></i>{{ item.destino === 'COCINA' ? 'Cocina' : 'Barra' }}</p>
                 @if (item.observacion) { <p class="observation"><i class="pi pi-comment"></i>{{ item.observacion }}</p> }
                 @if (item.fechaEntrega) { <p class="delivered"><i class="pi pi-check"></i>Entregado a las {{ item.fechaEntrega | date:'HH:mm' }} h</p> }
+                @if (item.estado === 'ANULADO') {
+                  <p class="cancel-info"><i class="pi pi-ban"></i><span>Anulado por {{ item.anuladoPorNombre }} a las {{ item.fechaAnulacion | date:'HH:mm' }} h · {{ item.motivoAnulacion ? 'Motivo: ' + item.motivoAnulacion : 'Sin motivo' }}</span>@if (item.merma) { <p-tag value="Merma" severity="warn" /> }</p>
+                }
               </div>
               @if (item.estado === 'LISTO' && !esAdmin()) {
                 <p-button label="Entregar" icon="pi pi-send" severity="success" [loading]="procesando().has(item.id)" [disabled]="procesando().has(item.id)" (onClick)="entregar(item)" />
+              } @else if (puedeAnular(item)) {
+                <p-button label="Anular" icon="pi pi-ban" severity="danger" [outlined]="true" [disabled]="procesando().has(item.id)" (onClick)="abrirAnulacion(item)" />
               }
             </div>
           }
@@ -54,3 +59,17 @@
     }
   </section>
 }
+<p-dialog header="Anular ítem" [visible]="itemAAnular() !== null" (visibleChange)="cambiarVisibilidadAnulacion($event)" [modal]="true" [draggable]="false" [style]="{ width: '28rem' }">
+  @if (itemDialogo(); as item) {
+    <div class="cancel-form">
+      <p><strong>Anular {{ item.cantidad }}× {{ item.nombreProducto }}</strong></p>
+      @if (motivoObligatorio()) { <p class="merma-warning"><i class="pi pi-exclamation-triangle"></i>La preparación ya comenzó: el motivo es obligatorio y se registrará como merma.</p> }
+      <label for="motivo-anulacion">{{ motivoObligatorio() ? 'Motivo' : 'Motivo (opcional)' }}</label>
+      <textarea pTextarea id="motivo-anulacion" [ngModel]="motivo()" (ngModelChange)="motivo.set($event)" rows="4" maxlength="255" placeholder="Indicá por qué se anula el ítem"></textarea>
+      <div class="dialog-actions">
+        <p-button label="Cancelar" severity="secondary" [outlined]="true" [disabled]="anulando()" (onClick)="itemAAnular.set(null)" />
+        <p-button label="Confirmar" icon="pi pi-ban" severity="danger" [loading]="anulando()" [disabled]="!puedeConfirmar()" (onClick)="confirmarAnulacion()" />
+      </div>
+    </div>
+  }
+</p-dialog>
