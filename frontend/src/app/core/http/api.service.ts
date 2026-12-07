@@ -35,6 +35,7 @@ export class ApiService {
   ];
   private readonly mockNumeroComanda = new Map<number, number>();
   private readonly mockFechasEntrega = new Map<number, string>();
+  private readonly mockCuentaPorItem = new Map<number, number>([[1, 101], [2, 102], [3, 103], [4, 101], [5, 102]]);
   private mockItems: ItemPreparacion[] = [
     { id: 1, comandaId: 201, numeroComanda: 1, mesaNumero: 2, nombreProducto: 'Hamburguesa completa', precioUnitario: 14000, cantidad: 2, observacion: 'Una sin cebolla', estado: 'PENDIENTE', destino: 'COCINA', fechaEnvio: new Date(Date.now() - 9 * 60000).toISOString(), fechaPreparacion: null, fechaListo: null },
     { id: 2, comandaId: 202, numeroComanda: 1, mesaNumero: 4, nombreProducto: 'Porción de papas', precioUnitario: 7000, cantidad: 1, observacion: null, estado: 'LISTO', destino: 'COCINA', fechaEnvio: new Date(Date.now() - 6 * 60000).toISOString(), fechaPreparacion: new Date(Date.now() - 4 * 60000).toISOString(), fechaListo: new Date(Date.now() - 60000).toISOString() },
@@ -199,6 +200,7 @@ export class ApiService {
           fechaListo: null,
         })),
       ];
+      respuesta.items.forEach((item) => this.mockCuentaPorItem.set(item.id, cuentaId));
       return of(respuesta).pipe(delay(this.mockDelayMs));
     }
     return this.post<ComandaResponse, CrearComandaRequest>(`cuentas/${cuentaId}/comandas`, request);
@@ -255,7 +257,7 @@ export class ApiService {
       const mesa = this.mockMesas.find((actual) => actual.cuentaId === cuentaId);
       if (!mesa) return throwError(() => ({ status: 404, error: { mensaje: 'La cuenta no existe.' } }));
       const items = this.mockItems
-        .filter((item) => item.mesaNumero === mesa.numero)
+        .filter((item) => this.mockCuentaPorItem.get(item.id) === cuentaId)
         .sort((a, b) => a.fechaEnvio.localeCompare(b.fechaEnvio) || a.comandaId - b.comandaId || a.id - b.id)
         .map((item) => this.aItemSeguimiento(item, cuentaId));
       return of(structuredClone(items)).pipe(delay(this.mockDelayMs));
@@ -268,13 +270,13 @@ export class ApiService {
       const item = this.mockItems.find((actual) => actual.id === itemId);
       if (!item) return throwError(() => ({ status: 404, error: { mensaje: 'No se encontró el ítem.' } }));
       if (item.estado !== 'LISTO') return throwError(() => ({ status: 409, error: { mensaje: 'Solo se puede entregar un ítem listo.' } }));
-      const mesa = this.mockMesas.find((actual) => actual.numero === item.mesaNumero && actual.cuentaId !== null);
-      if (!mesa?.cuentaId) return throwError(() => ({ status: 409, error: { mensaje: 'No se pueden entregar ítems de una cuenta cerrada.' } }));
+      const cuentaId = this.mockCuentaPorItem.get(itemId);
+      if (!cuentaId) return throwError(() => ({ status: 404, error: { mensaje: 'La cuenta no existe.' } }));
       const fechaEntrega = new Date().toISOString();
       const actualizado: ItemPreparacion = { ...item, estado: 'ENTREGADO' };
       this.mockItems = this.mockItems.map((actual) => actual.id === itemId ? actualizado : actual);
       this.mockFechasEntrega.set(itemId, fechaEntrega);
-      return of(this.aItemSeguimiento(actualizado, mesa.cuentaId)).pipe(delay(this.mockDelayMs));
+      return of(this.aItemSeguimiento(actualizado, cuentaId)).pipe(delay(this.mockDelayMs));
     }
     return this.post<ItemSeguimiento>(`items/${itemId}/entregar`, {});
   }
@@ -287,7 +289,6 @@ export class ApiService {
   private actualizarMesaMock(actualizada: MesaResumen): void {
     this.mockMesas = this.mockMesas.map((mesa) => mesa.id === actualizada.id ? actualizada : mesa);
   }
-
 
   private aItemSeguimiento(item: ItemPreparacion, cuentaId: number): ItemSeguimiento {
     return {

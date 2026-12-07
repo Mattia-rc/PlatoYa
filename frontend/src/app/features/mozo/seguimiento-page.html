@@ -2,21 +2,28 @@
   <div>
     <a routerLink="/mozo" class="back-link"><i class="pi pi-angle-left"></i> Volver a mesas</a>
     <p class="eyebrow">SEGUIMIENTO DEL PEDIDO</p>
-    <h1>{{ mesaNumero ? 'Mesa ' + mesaNumero : 'Cuenta #' + cuentaId }}</h1>
+    <h1>{{ mesaNumero() ? 'Mesa ' + mesaNumero() : 'Cuenta #' + cuentaId }}</h1>
     <p>Consultá el avance de cada comanda y entregá los ítems que ya estén listos.</p>
   </div>
-  <p-button label="Nueva comanda" icon="pi pi-plus-circle" [routerLink]="['/mozo/cuentas', cuentaId, 'comanda']" [queryParams]="{ mesa: mesaNumero }" />
+  @if (!cuentaInexistente()) { <p-button label="Nueva comanda" icon="pi pi-plus-circle" [routerLink]="['/mozo/cuentas', cuentaId, 'comanda']" [queryParams]="{ mesa: mesaNumero() }" /> }
 </section>
 
+@if (!cuentaInexistente()) {
 <section class="kpi-grid" aria-label="Resumen del pedido">
   <article><span class="kpi-icon blue"><i class="pi pi-list"></i></span><div><small>Total</small><strong>{{ resumen().total }}</strong><span>Ítems pedidos</span></div></article>
   <article><span class="kpi-icon orange"><i class="pi pi-clock"></i></span><div><small>En curso</small><strong>{{ resumen().enCurso }}</strong><span>Pendientes o preparando</span></div></article>
   <article><span class="kpi-icon green"><i class="pi pi-check-circle"></i></span><div><small>Listos</small><strong>{{ resumen().listos }}</strong><span>Para llevar a la mesa</span></div></article>
   <article><span class="kpi-icon violet"><i class="pi pi-send"></i></span><div><small>Entregados</small><strong>{{ resumen().entregados }}</strong><span>Ya servidos</span></div></article>
+  <article><span class="kpi-icon red"><i class="pi pi-ban"></i></span><div><small>Anulados</small><strong>{{ resumen().anulados }}</strong><span>Sin acciones disponibles</span></div></article>
 </section>
+}
 
-@if (error()) { <div class="error-banner" role="alert"><i class="pi pi-exclamation-circle"></i>{{ error() }}</div> }
+@if (errorCarga()) { <div class="error-banner" role="alert"><i class="pi pi-exclamation-circle"></i>{{ errorCarga() }}</div> }
+@if (errorAccion()) {
+  <div class="error-banner action-error" role="alert"><i class="pi pi-exclamation-circle"></i><span>{{ errorAccion() }}</span><p-button icon="pi pi-times" [text]="true" [rounded]="true" severity="danger" ariaLabel="Cerrar aviso" (onClick)="errorAccion.set('')" /></div>
+}
 @if (cargando()) { <div class="center"><p-progress-spinner ariaLabel="Cargando pedido" /></div> }
+@else if (cuentaInexistente()) { <div class="empty"><i class="pi pi-search"></i><h2>Cuenta no encontrada</h2><p>Regresá a las mesas para continuar.</p><a routerLink="/mozo" class="back-button">Volver a mesas</a></div> }
 @else if (!items().length) {
   <div class="empty"><i class="pi pi-receipt"></i><h2>Todavía no hay comandas</h2><p>Cargá la primera comanda para empezar el pedido.</p></div>
 } @else {
@@ -29,7 +36,7 @@
         </header>
         <div class="items">
           @for (item of grupo.items; track item.id) {
-            <div class="item-row">
+            <div class="item-row" [class.cancelled]="item.estado === 'ANULADO'">
               <div class="quantity">{{ item.cantidad }}×</div>
               <div class="item-detail">
                 <div class="item-title"><h2>{{ item.nombreProducto }}</h2><p-tag [value]="etiqueta(item.estado)" [severity]="severidad(item.estado)" /></div>
@@ -38,7 +45,7 @@
                 @if (item.fechaEntrega) { <p class="delivered"><i class="pi pi-check"></i>Entregado a las {{ item.fechaEntrega | date:'HH:mm' }} h</p> }
               </div>
               @if (item.estado === 'LISTO') {
-                <p-button label="Entregar" icon="pi pi-send" severity="success" [loading]="procesando().has(item.id)" (onClick)="entregar(item)" />
+                <p-button label="Entregar" icon="pi pi-send" severity="success" [loading]="procesando().has(item.id)" [disabled]="procesando().has(item.id)" (onClick)="entregar(item)" />
               }
             </div>
           }

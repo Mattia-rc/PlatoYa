@@ -5,7 +5,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
 import { ProgressSpinnerModule } from 'primeng/progressspinner';
 import { TagModule } from 'primeng/tag';
-import { Subject } from 'rxjs';
+import { EMPTY, Subject } from 'rxjs';
 import { ApiService } from '../../core/http/api.service';
 import { EstadoItem, ItemSeguimiento } from '../../core/http/api.models';
 import { PollingService } from '../../core/polling/polling.service';
@@ -26,11 +26,14 @@ export class SeguimientoPage {
   private readonly route = inject(ActivatedRoute);
   private readonly refrescar$ = new Subject<void>();
   protected readonly cuentaId = Number(this.route.snapshot.paramMap.get('cuentaId'));
-  protected readonly mesaNumero = Number(this.route.snapshot.queryParamMap.get('mesa')) || null;
+  private readonly mesaQuery = Number(this.route.snapshot.queryParamMap.get('mesa')) || null;
   protected readonly items = signal<ItemSeguimiento[]>([]);
   protected readonly cargando = signal(true);
-  protected readonly error = signal('');
+  protected readonly errorCarga = signal('');
+  protected readonly errorAccion = signal('');
+  protected readonly cuentaInexistente = signal(false);
   protected readonly procesando = signal<Set<number>>(new Set());
+  protected readonly mesaNumero = computed(() => this.mesaQuery ?? this.items()[0]?.mesaNumero ?? null);
   protected readonly grupos = computed<GrupoComanda[]>(() => {
     const grupos = new Map<number, GrupoComanda>();
     for (const item of this.items()) {
@@ -45,6 +48,7 @@ export class SeguimientoPage {
     enCurso: this.items().filter((item) => item.estado === 'PENDIENTE' || item.estado === 'EN_PREPARACION').length,
     listos: this.items().filter((item) => item.estado === 'LISTO').length,
     entregados: this.items().filter((item) => item.estado === 'ENTREGADO').length,
+    anulados: this.items().filter((item) => item.estado === 'ANULADO').length,
   }));
 
   constructor() {
@@ -53,29 +57,38 @@ export class SeguimientoPage {
       return;
     }
     this.polling.poll(
-      () => this.api.obtenerItemsCuenta(this.cuentaId),
+      () => this.cuentaInexistente() ? EMPTY : this.api.obtenerItemsCuenta(this.cuentaId),
       this.destroyRef,
-      () => { this.cargando.set(false); this.error.set('No se pudo actualizar el pedido. Se reintentará automáticamente.'); },
+      (error: unknown) => {
+        this.cargando.set(false);
+        if (error instanceof HttpErrorResponse && error.status === 404) {
+          this.cuentaInexistente.set(true);
+          this.errorCarga.set('La cuenta no existe. Volvé al listado de mesas para seleccionar una cuenta activa.');
+          return;
+        }
+        this.errorCarga.set('No se pudo actualizar el pedido. Se reintentará automáticamente.');
+      },
       this.refrescar$,
     ).subscribe((items) => {
       this.items.set(items);
       this.cargando.set(false);
-      this.error.set('');
+      this.errorCarga.set('');
     });
   }
 
   protected entregar(item: ItemSeguimiento): void {
     if (item.estado !== 'LISTO' || this.procesando().has(item.id)) return;
-    this.error.set('');
+    this.errorAccion.set('');
     this.procesando.update((actuales) => new Set(actuales).add(item.id));
     this.api.entregarItem(item.id).subscribe({
-      next: (actualizado) => {
-        this.items.update((items) => items.map((actual) => actual.id === actualizado.id ? actualizado : actual));
+      next: () => {
         this.quitarProcesando(item.id);
         this.refrescar$.next();
       },
       error: (error: HttpErrorResponse) => {
-        this.error.set(error.error?.mensaje ?? `No se pudo entregar ${item.nombreProducto}.`);
+        this.errorAccion.set(error.status === 409
+          ? 'El ítem ya no está listo; puede que otro mozo lo haya entregado.'
+          : (error.error?.mensaje ?? `No se pudo entregar ${item.nombreProducto}.`));
         this.quitarProcesando(item.id);
         this.refrescar$.next();
       },

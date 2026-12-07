@@ -9,10 +9,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.platoya.comandas.ItemComanda;
 import com.platoya.comandas.ItemComandaRepository;
-import com.platoya.common.error.NegocioException;
 import com.platoya.common.error.RecursoNoEncontradoException;
 import com.platoya.cuentas.CuentaRepository;
-import com.platoya.cuentas.EstadoCuenta;
 
 @Service
 public class SeguimientoService {
@@ -37,9 +35,6 @@ public class SeguimientoService {
     public ItemSeguimientoResponse entregar(Long itemId) {
         ItemComanda item = items.findByIdParaActualizar(itemId)
                 .orElseThrow(() -> new RecursoNoEncontradoException("El ítem no existe."));
-        if (!EstadoCuenta.ACTIVAS.contains(item.getComanda().getCuenta().getEstado())) {
-            throw new NegocioException(null, "No se pueden entregar ítems de una cuenta cerrada.");
-        }
         item.entregar(OffsetDateTime.now().truncatedTo(ChronoUnit.MICROS));
         return ItemSeguimientoResponse.de(item);
     }

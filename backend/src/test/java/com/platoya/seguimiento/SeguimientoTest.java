@@ -37,7 +37,7 @@ class SeguimientoTest {
         jdbc.update("DELETE FROM items_comanda");
         jdbc.update("DELETE FROM comandas");
         jdbc.update("DELETE FROM cuentas");
-        jdbc.update("DELETE FROM usuarios WHERE nombre_usuario = 'mozo2'");
+        jdbc.update("DELETE FROM usuarios WHERE nombre_usuario IN ('mozo2', 'mozo3')");
         jdbc.update("UPDATE mesas SET estado = 'LIBRE', fecha_baja = NULL WHERE numero BETWEEN 1 AND 8");
     }
 
@@ -100,14 +100,22 @@ class SeguimientoTest {
     }
 
     @Test
-    void entregar_itemInexistente404YCuentaCerrada409() {
+    void entregar_itemInexistente404() {
         Datos datos = crearCuentaConComanda();
         prepararListo(datos.itemCocina());
         String mozo = token("mozo");
 
         assertThat(post("/items/999999/entregar", mozo, Map.of()).getStatusCode().value()).isEqualTo(404);
-        jdbc.update("UPDATE cuentas SET estado = 'PAGADA', fecha_cierre = fecha_apertura + interval '1 second' WHERE id = ?", datos.cuenta());
-        assert409SinCodigo(post("/items/" + datos.itemCocina() + "/entregar", mozo, Map.of()));
+    }
+
+    @Test
+    void entregar_cuentaPedidaPermiteEntregar() {
+        Datos datos = crearCuentaConComanda();
+        prepararListo(datos.itemCocina());
+        jdbc.update("UPDATE cuentas SET estado = 'CUENTA_PEDIDA', fecha_cuenta_pedida = now() WHERE id = ?", datos.cuenta());
+
+        assertThat(post("/items/" + datos.itemCocina() + "/entregar", token("mozo"), Map.of())
+                .getStatusCode().value()).isEqualTo(200);
     }
 
     @Test
@@ -127,13 +135,22 @@ class SeguimientoTest {
 
     @Test
     void entregar_cualquierMozoPuedeOperarLaCuenta() {
-        Datos datos = crearCuentaConComanda();
-        prepararListo(datos.itemCocina());
-        jdbc.update("INSERT INTO usuarios (nombre, nombre_usuario, password_hash, rol) "
-                + "SELECT 'Mozo Dos', 'mozo2', password_hash, 'MOZO' FROM usuarios WHERE nombre_usuario = 'mozo'");
+        crearMozo("Mozo Dos", "mozo2");
+        crearMozo("Mozo Tres", "mozo3");
+        Long cuenta = abrirCuenta();
+        Long hamburguesa = jdbc.queryForObject("SELECT id FROM productos WHERE nombre = 'Hamburguesa completa'", Long.class);
+        ResponseEntity<String> comanda = post("/cuentas/" + cuenta + "/comandas", token("mozo2"),
+                Map.of("items", List.of(Map.of("productoId", hamburguesa, "cantidad", 1))));
+        Long item = JsonPath.<Number>read(comanda.getBody(), "$.items[0].id").longValue();
+        prepararListo(item);
 
-        assertThat(post("/items/" + datos.itemCocina() + "/entregar", token("mozo2"), Map.of())
+        assertThat(post("/items/" + item + "/entregar", token("mozo3"), Map.of())
                 .getStatusCode().value()).isEqualTo(200);
+    }
+
+    private void crearMozo(String nombre, String usuario) {
+        jdbc.update("INSERT INTO usuarios (nombre, nombre_usuario, password_hash, rol) "
+                + "SELECT ?, ?, password_hash, 'MOZO' FROM usuarios WHERE nombre_usuario = 'mozo'", nombre, usuario);
     }
 
     private Datos crearCuentaConComanda() {
