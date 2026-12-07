@@ -105,6 +105,8 @@ Necesita Docker corriendo: `MigracionesTest`, `auth.AutenticacionTest` y `usuari
 | `comandas.ComandasConcurrenciaTest` | Dos envíos simultáneos a una misma cuenta quedan con números correlativos y sin respuestas 500. |
 | `preparacion.PreparacionTest` | Listado y KPIs por sector, transiciones PENDIENTE → EN_PREPARACION → LISTO, fechas, permisos, orden, estados finales y promedio histórico. |
 | `preparacion.PreparacionConcurrenciaTest` | Dos cambios simultáneos sobre un ítem no se pisan: uno actualiza y el otro responde 409. |
+| `seguimiento.SeguimientoTest` | Historial completo de una cuenta, orden por comanda, entrega LISTO → ENTREGADO, fecha de entrega, estados inválidos, cuenta cerrada y permisos de MOZO. |
+| `seguimiento.SeguimientoConcurrenciaTest` | Dos entregas simultáneas sobre un ítem listo producen una respuesta 200 y una 409, sin duplicar la transición. |
 | `auth.JwtConfigTest` | `JWT_SECRET` ausente o de menos de 32 bytes. |
 | `common.GlobalExceptionHandlerTest` | Formato y códigos de error (400, 404, 409, 500), incluido el 400 con el detalle del campo cuando el body trae un valor con formato inválido, como un enum inexistente. |
 | `common.CorsConfigTest` | CORS: acepta el origen del front y rechaza otros. |

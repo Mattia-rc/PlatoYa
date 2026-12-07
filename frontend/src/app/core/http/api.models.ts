@@ -51,6 +51,23 @@ export interface ItemPreparacion {
   fechaListo: string | null;
 }
 
+export interface ItemSeguimiento {
+  id: number;
+  cuentaId: number;
+  comandaId: number;
+  numeroComanda: number;
+  mesaNumero: number;
+  nombreProducto: string;
+  cantidad: number;
+  observacion: string | null;
+  estado: EstadoItem;
+  destino: Destino;
+  fechaEnvio: string;
+  fechaPreparacion: string | null;
+  fechaListo: string | null;
+  fechaEntrega: string | null;
+}
+
 export interface KpiPreparacion {
   totalItems: number;
   pendientes: number;
