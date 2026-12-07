@@ -119,6 +119,21 @@ public class ItemComanda {
         fechaEntrega = fecha;
     }
 
+    public void anular(Usuario responsable, String motivo, OffsetDateTime fecha) {
+        if (estado == EstadoItem.ANULADO) {
+            throw new NegocioException(null, "El ítem ya está anulado.");
+        }
+        boolean comenzado = fechaPreparacion != null;
+        if (comenzado && motivo == null) {
+            throw new NegocioException("RN-17", "El motivo es obligatorio porque la preparación ya comenzó.");
+        }
+        estado = EstadoItem.ANULADO;
+        fechaAnulacion = fecha;
+        anuladoPor = responsable;
+        motivoAnulacion = motivo;
+        merma = comenzado;
+    }
+
     public Long getId() { return id; }
     public Comanda getComanda() { return comanda; }
     public Producto getProducto() { return producto; }
