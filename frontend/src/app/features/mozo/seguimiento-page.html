@@ -59,10 +59,11 @@
     }
   </section>
 }
-<p-dialog header="Anular ítem" [visible]="itemAAnular() !== null" (visibleChange)="cambiarVisibilidadAnulacion($event)" [modal]="true" [draggable]="false" [style]="{ width: '28rem' }">
+<p-dialog header="Anular ítem" [visible]="itemAAnular() !== null" (visibleChange)="cambiarVisibilidadAnulacion($event)" [modal]="true" [closable]="!anulando()" [closeOnEscape]="!anulando()" [draggable]="false" [style]="{ width: '28rem' }">
   @if (itemDialogo(); as item) {
     <div class="cancel-form">
       <p><strong>Anular {{ item.cantidad }}× {{ item.nombreProducto }}</strong></p>
+      @if (errorDialogo()) { <p class="cancel-info dialog-error" role="alert"><i class="pi pi-exclamation-circle"></i>{{ errorDialogo() }}</p> }
       @if (motivoObligatorio()) { <p class="merma-warning"><i class="pi pi-exclamation-triangle"></i>La preparación ya comenzó: el motivo es obligatorio y se registrará como merma.</p> }
       <label for="motivo-anulacion">{{ motivoObligatorio() ? 'Motivo' : 'Motivo (opcional)' }}</label>
       <textarea pTextarea id="motivo-anulacion" [ngModel]="motivo()" (ngModelChange)="motivo.set($event)" rows="4" maxlength="255" placeholder="Indicá por qué se anula el ítem"></textarea>

@@ -172,6 +172,28 @@ describe('SeguimientoPage', () => {
     discardPeriodicTasks();
   }));
 
+  it('deja el diálogo abierto con el aviso del 409 RN-17 y se actualiza con el refresh', fakeAsync(() => {
+    const pendiente = item(1, 1, 'PENDIENTE');
+    api.obtenerItemsCuenta.and.returnValue(of([pendiente]));
+    api.anularItem.and.returnValue(throwError(() => new HttpErrorResponse({
+      status: 409, error: { mensaje: 'El motivo es obligatorio porque la preparación ya comenzó.', codigo: 'RN-17' },
+    })));
+    const fixture = TestBed.createComponent(SeguimientoPage);
+    tick(0);
+    api.obtenerItemsCuenta.and.returnValue(of([enPreparacion(1)]));
+    const pagina = fixture.componentInstance as unknown as PaginaConAnulacion;
+    pagina.abrirAnulacion(pendiente);
+    pagina.confirmarAnulacion();
+    tick(0);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.action-error')).toBeNull();
+    expect(document.body.querySelector('.dialog-error')?.textContent).toContain('La preparación ya comenzó: indicá el motivo para anular el ítem.');
+    expect(document.body.textContent).toContain('se registrará como merma');
+    expect(pagina.puedeConfirmar()).toBeFalse();
+    discardPeriodicTasks();
+  }));
+
   it('muestra un texto propio para el 403 de anular', fakeAsync(() => {
     const fixture = crearConError(403, { mensaje: 'No tenés permiso para realizar esta operación.' });
 

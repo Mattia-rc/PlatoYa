@@ -51,6 +51,28 @@ class ItemComandaTest {
         assertThat(item.isMerma()).isFalse();
     }
 
+    @Test
+    void anular_pendienteConMotivoEnBlancoGuardaNull() {
+        ItemComanda item = itemEn(EstadoItem.PENDIENTE);
+
+        item.anular(mozo, "   ", ANULACION);
+
+        assertThat(item.getEstado()).isEqualTo(EstadoItem.ANULADO);
+        assertThat(item.getMotivoAnulacion()).isNull();
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = EstadoItem.class, names = {"EN_PREPARACION", "LISTO", "ENTREGADO"})
+    void anular_comenzadoConMotivoEnBlancoLanzaRN17YNoCambia(EstadoItem estado) {
+        ItemComanda item = itemEn(estado);
+
+        assertThatThrownBy(() -> item.anular(mozo, "   ", ANULACION))
+                .isInstanceOf(NegocioException.class)
+                .extracting("codigo").isEqualTo("RN-17");
+        assertThat(item.getEstado()).isEqualTo(estado);
+        assertThat(item.getMotivoAnulacion()).isNull();
+    }
+
     @ParameterizedTest
     @EnumSource(value = EstadoItem.class, names = {"EN_PREPARACION", "LISTO", "ENTREGADO"})
     void anular_comenzadoSinMotivoLanzaRN17YNoCambia(EstadoItem estado) {

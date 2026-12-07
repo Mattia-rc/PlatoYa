@@ -42,6 +42,7 @@ export class SeguimientoPage {
   protected readonly itemAAnular = signal<ItemSeguimiento | null>(null);
   protected readonly motivo = signal('');
   protected readonly anulando = signal(false);
+  protected readonly errorDialogo = signal('');
   // Se busca en items() para que un refresh con el diálogo abierto actualice el estado y la regla del motivo.
   protected readonly itemDialogo = computed(() => {
     const elegido = this.itemAAnular();
@@ -119,6 +120,7 @@ export class SeguimientoPage {
 
   protected abrirAnulacion(item: ItemSeguimiento): void {
     this.motivo.set('');
+    this.errorDialogo.set('');
     this.itemAAnular.set(item);
   }
 
@@ -130,11 +132,18 @@ export class SeguimientoPage {
     const item = this.itemDialogo();
     if (!item || !this.puedeConfirmar()) return;
     this.errorAccion.set('');
+    this.errorDialogo.set('');
     this.anulando.set(true);
     this.procesando.update((actuales) => new Set(actuales).add(item.id));
     this.api.anularItem(item.id, this.motivo().trim() || null).subscribe({
       next: () => this.terminarAnulacion(item.id),
       error: (error: HttpErrorResponse) => {
+        // Con RN-17 el ítem empezó a prepararse mientras el diálogo estaba abierto: se deja abierto para cargar el motivo.
+        if (error.status === 409 && error.error?.codigo === 'RN-17') {
+          this.errorDialogo.set('La preparación ya comenzó: indicá el motivo para anular el ítem.');
+          this.terminarAnulacion(item.id, false);
+          return;
+        }
         this.errorAccion.set(this.mensajeErrorAnulacion(error, item));
         this.terminarAnulacion(item.id);
       },
@@ -149,9 +158,9 @@ export class SeguimientoPage {
     return ({ PENDIENTE: 'warn', EN_PREPARACION: 'info', LISTO: 'success', ENTREGADO: 'secondary', ANULADO: 'danger' } as const)[estado];
   }
 
-  private terminarAnulacion(itemId: number): void {
+  private terminarAnulacion(itemId: number, cerrarDialogo = true): void {
     this.anulando.set(false);
-    this.itemAAnular.set(null);
+    if (cerrarDialogo) this.itemAAnular.set(null);
     this.quitarProcesando(itemId);
     this.refrescar$.next();
   }
@@ -159,9 +168,6 @@ export class SeguimientoPage {
   private mensajeErrorAnulacion(error: HttpErrorResponse, item: ItemSeguimiento): string {
     if (error.status === 403) {
       return 'Solo un administrador puede anular un ítem listo o entregado. Puede que el ítem haya cambiado de estado.';
-    }
-    if (error.status === 409 && error.error?.codigo === 'RN-17') {
-      return 'La preparación ya comenzó: indicá el motivo para anular el ítem.';
     }
     return error.error?.mensaje ?? `No se pudo anular ${item.nombreProducto}.`;
   }
