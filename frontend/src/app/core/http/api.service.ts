@@ -3,8 +3,8 @@ import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { delay, of, throwError } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { LoginRequest, LoginResponse } from '../auth/auth.models';
-import { AbrirMesaRequest, AnularCuentaRequest, CambiarEstadoItemRequest, ComandaResponse, CrearComandaRequest, Destino, ItemPreparacion, ItemSeguimiento, KpiMesas, KpiPreparacion, MesaResumen, Producto } from './api.models';
+import { LoginRequest, LoginResponse, SessionUser } from '../auth/auth.models';
+import { AbrirMesaRequest, AnularCuentaRequest, AnularItemRequest, CambiarEstadoItemRequest, ComandaResponse, CrearComandaRequest, Destino, ItemPreparacion, ItemSeguimiento, KpiMesas, KpiPreparacion, MesaResumen, Producto } from './api.models';
 
 @Injectable({ providedIn: 'root' })
 export class ApiService {
@@ -35,6 +35,7 @@ export class ApiService {
   ];
   private readonly mockNumeroComanda = new Map<number, number>();
   private readonly mockFechasEntrega = new Map<number, string>();
+  private readonly mockAnulaciones = new Map<number, Pick<ItemSeguimiento, 'fechaAnulacion' | 'anuladoPorNombre' | 'motivoAnulacion' | 'merma'>>();
   private readonly mockCuentaPorItem = new Map<number, number>([[1, 101], [2, 102], [3, 103], [4, 101], [5, 102]]);
   private mockItems: ItemPreparacion[] = [
     { id: 1, comandaId: 201, numeroComanda: 1, mesaNumero: 2, nombreProducto: 'Hamburguesa completa', precioUnitario: 14000, cantidad: 2, observacion: 'Una sin cebolla', estado: 'PENDIENTE', destino: 'COCINA', fechaEnvio: new Date(Date.now() - 9 * 60000).toISOString(), fechaPreparacion: null, fechaListo: null },
@@ -281,9 +282,44 @@ export class ApiService {
     return this.post<ItemSeguimiento>(`items/${itemId}/entregar`, {});
   }
 
+  anularItem(itemId: number, motivo: string | null): Observable<ItemSeguimiento> {
+    if (environment.useMocks) {
+      const usuario = this.usuarioMock();
+      if (!usuario) return throwError(() => ({ status: 401, error: { mensaje: 'Tenés que iniciar sesión.' } }));
+      const item = this.mockItems.find((actual) => actual.id === itemId);
+      const cuentaId = this.mockCuentaPorItem.get(itemId);
+      if (!item || !cuentaId) return throwError(() => ({ status: 404, error: { mensaje: 'El ítem no existe.' } }));
+      if (usuario.rol === 'MOZO' && (item.estado === 'LISTO' || item.estado === 'ENTREGADO')) {
+        return throwError(() => ({ status: 403, error: { mensaje: 'No tenés permiso para realizar esta operación.' } }));
+      }
+      if (item.estado === 'ANULADO') return throwError(() => ({ status: 409, error: { mensaje: 'El ítem ya está anulado.' } }));
+      const motivoNormalizado = motivo?.trim() || null;
+      const comenzado = item.fechaPreparacion !== null;
+      if (comenzado && !motivoNormalizado) {
+        return throwError(() => ({ status: 409, error: { mensaje: 'El motivo es obligatorio porque la preparación ya comenzó.', codigo: 'RN-17' } }));
+      }
+      const actualizado: ItemPreparacion = { ...item, estado: 'ANULADO' };
+      this.mockItems = this.mockItems.map((actual) => actual.id === itemId ? actualizado : actual);
+      this.mockAnulaciones.set(itemId, {
+        fechaAnulacion: new Date().toISOString(),
+        anuladoPorNombre: usuario.nombre,
+        motivoAnulacion: motivoNormalizado,
+        merma: comenzado,
+      });
+      return of(this.aItemSeguimiento(actualizado, cuentaId)).pipe(delay(this.mockDelayMs));
+    }
+    return this.post<ItemSeguimiento, AnularItemRequest>(`items/${itemId}/anular`, { motivo });
+  }
+
   private url(endpoint: string): string {
     const cleanEndpoint = endpoint.replace(/^\/+/, '');
     return `${this.baseUrl}/${cleanEndpoint}`;
+  }
+
+  // No se usa AuthService porque inyecta ApiService y la dependencia sería circular.
+  private usuarioMock(): SessionUser | null {
+    try { return JSON.parse(sessionStorage.getItem('platoya_usuario') ?? 'null') as SessionUser | null; }
+    catch { return null; }
   }
 
   private actualizarMesaMock(actualizada: MesaResumen): void {
@@ -306,6 +342,11 @@ export class ApiService {
       fechaPreparacion: item.fechaPreparacion,
       fechaListo: item.fechaListo,
       fechaEntrega: this.mockFechasEntrega.get(item.id) ?? null,
+      fechaAnulacion: null,
+      anuladoPorNombre: null,
+      motivoAnulacion: null,
+      merma: false,
+      ...this.mockAnulaciones.get(item.id),
     };
   }
 }

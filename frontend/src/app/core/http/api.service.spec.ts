@@ -11,6 +11,12 @@ describe('ApiService en modo mock', () => {
     service = TestBed.inject(ApiService);
   });
 
+  afterEach(() => sessionStorage.removeItem('platoya_usuario'));
+
+  const iniciarSesion = (rol: 'MOZO' | 'ADMIN') => sessionStorage.setItem('platoya_usuario', JSON.stringify(rol === 'MOZO'
+    ? { id: 2, nombre: 'Martín Mozo', usuario: 'mozo', rol }
+    : { id: 1, nombre: 'Ana Administración', usuario: 'admin', rol }));
+
   it('permite ingresar como admin con la contraseña de demostración', async () => {
     const response = await firstValueFrom(service.login({ usuario: 'admin', contrasena: '1234' }));
 
@@ -64,5 +70,62 @@ describe('ApiService en modo mock', () => {
     const actual = await firstValueFrom(service.obtenerItemsCuenta(101));
     expect(actual.length).toBe(anterior.length + 1);
     expect(actual.at(-1)?.observacion).toBe('Sin hielo');
+  });
+
+  it('anula un ítem pendiente sin merma y guarda null si el motivo es de solo espacios en mocks', async () => {
+    iniciarSesion('MOZO');
+
+    const anulado = await firstValueFrom(service.anularItem(1, '   '));
+
+    expect(anulado.estado).toBe('ANULADO');
+    expect(anulado.merma).toBeFalse();
+    expect(anulado.motivoAnulacion).toBeNull();
+    expect(anulado.anuladoPorNombre).toBe('Martín Mozo');
+    expect(anulado.fechaAnulacion).not.toBeNull();
+    const items = await firstValueFrom(service.obtenerItemsCuenta(101));
+    expect(items.find((item) => item.id === 1)?.estado).toBe('ANULADO');
+    expect(items.find((item) => item.id === 4)?.merma).toBeFalse();
+  });
+
+  it('anula con merma un ítem en preparación y recorta el motivo en mocks', async () => {
+    iniciarSesion('MOZO');
+
+    const anulado = await firstValueFrom(service.anularItem(5, '  cliente desiste  '));
+
+    expect(anulado.estado).toBe('ANULADO');
+    expect(anulado.merma).toBeTrue();
+    expect(anulado.motivoAnulacion).toBe('cliente desiste');
+    expect(anulado.fechaPreparacion).not.toBeNull();
+  });
+
+  it('rechaza con 403 que el mozo anule un ítem listo y permite que lo anule el admin en mocks', async () => {
+    iniciarSesion('MOZO');
+    await expectAsync(firstValueFrom(service.anularItem(2, 'plato devuelto'))).toBeRejectedWith(jasmine.objectContaining({
+      status: 403, error: { mensaje: 'No tenés permiso para realizar esta operación.' },
+    }));
+
+    iniciarSesion('ADMIN');
+    const anulado = await firstValueFrom(service.anularItem(2, 'plato devuelto'));
+    expect(anulado.merma).toBeTrue();
+    expect(anulado.anuladoPorNombre).toBe('Ana Administración');
+  });
+
+  it('rechaza con 409 sin código un ítem ya anulado en mocks', async () => {
+    iniciarSesion('MOZO');
+    await firstValueFrom(service.anularItem(1, null));
+
+    await expectAsync(firstValueFrom(service.anularItem(1, 'otra vez'))).toBeRejectedWith(jasmine.objectContaining({
+      status: 409, error: { mensaje: 'El ítem ya está anulado.' },
+    }));
+  });
+
+  it('exige el motivo con 409 RN-17 si la preparación ya comenzó en mocks', async () => {
+    iniciarSesion('MOZO');
+
+    await expectAsync(firstValueFrom(service.anularItem(5, '  '))).toBeRejectedWith(jasmine.objectContaining({
+      status: 409, error: { mensaje: 'El motivo es obligatorio porque la preparación ya comenzó.', codigo: 'RN-17' },
+    }));
+    const items = await firstValueFrom(service.obtenerItemsCuenta(102));
+    expect(items.find((item) => item.id === 5)?.estado).toBe('EN_PREPARACION');
   });
 });

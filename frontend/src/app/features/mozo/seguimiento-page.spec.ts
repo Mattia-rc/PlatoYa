@@ -14,6 +14,7 @@ describe('SeguimientoPage', () => {
     nombreProducto: `Producto ${id}`, cantidad: 1, observacion: null, estado, destino: 'COCINA',
     fechaEnvio: `2026-12-05T12:0${comandaId}:00-03:00`, fechaPreparacion: null,
     fechaListo: estado === 'LISTO' ? '2026-12-05T12:05:00-03:00' : null, fechaEntrega: null,
+    fechaAnulacion: null, anuladoPorNombre: null, motivoAnulacion: null, merma: false,
   });
 
   beforeEach(() => {
