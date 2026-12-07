@@ -3,9 +3,9 @@
     <a routerLink="/mozo" class="back-link"><i class="pi pi-angle-left"></i> Volver a mesas</a>
     <p class="eyebrow">SEGUIMIENTO DEL PEDIDO</p>
     <h1>{{ mesaNumero() ? 'Mesa ' + mesaNumero() : 'Cuenta #' + cuentaId }}</h1>
-    <p>Consultá el avance de cada comanda y entregá los ítems que ya estén listos.</p>
+    <p>{{ esAdmin() ? 'Consultá el avance de cada comanda y anulá los ítems que correspondan.' : 'Consultá el avance de cada comanda, entregá los ítems listos y anulá los que correspondan.' }}</p>
   </div>
-  @if (!cuentaInexistente()) { <p-button label="Nueva comanda" icon="pi pi-plus-circle" [routerLink]="['/mozo/cuentas', cuentaId, 'comanda']" [queryParams]="{ mesa: mesaNumero() }" /> }
+  @if (!cuentaInexistente() && !esAdmin()) { <p-button label="Nueva comanda" icon="pi pi-plus-circle" [routerLink]="['/mozo/cuentas', cuentaId, 'comanda']" [queryParams]="{ mesa: mesaNumero() }" /> }
 </section>
 
 @if (!cuentaInexistente()) {
@@ -25,7 +25,7 @@
 @if (cargando()) { <div class="center"><p-progress-spinner ariaLabel="Cargando pedido" /></div> }
 @else if (cuentaInexistente()) { <div class="empty"><i class="pi pi-search"></i><h2>Cuenta no encontrada</h2><p>Regresá a las mesas para continuar.</p><a routerLink="/mozo" class="back-button">Volver a mesas</a></div> }
 @else if (!items().length) {
-  <div class="empty"><i class="pi pi-receipt"></i><h2>Todavía no hay comandas</h2><p>Cargá la primera comanda para empezar el pedido.</p></div>
+  <div class="empty"><i class="pi pi-receipt"></i><h2>Todavía no hay comandas</h2>@if (!esAdmin()) { <p>Cargá la primera comanda para empezar el pedido.</p> }</div>
 } @else {
   <section class="command-list">
     @for (grupo of grupos(); track grupo.id) {
@@ -44,7 +44,7 @@
                 @if (item.observacion) { <p class="observation"><i class="pi pi-comment"></i>{{ item.observacion }}</p> }
                 @if (item.fechaEntrega) { <p class="delivered"><i class="pi pi-check"></i>Entregado a las {{ item.fechaEntrega | date:'HH:mm' }} h</p> }
               </div>
-              @if (item.estado === 'LISTO') {
+              @if (item.estado === 'LISTO' && !esAdmin()) {
                 <p-button label="Entregar" icon="pi pi-send" severity="success" [loading]="procesando().has(item.id)" [disabled]="procesando().has(item.id)" (onClick)="entregar(item)" />
               }
             </div>

@@ -6,6 +6,7 @@ import { ButtonModule } from 'primeng/button';
 import { ProgressSpinnerModule } from 'primeng/progressspinner';
 import { TagModule } from 'primeng/tag';
 import { EMPTY, Subject } from 'rxjs';
+import { AuthService } from '../../core/auth/auth.service';
 import { ApiService } from '../../core/http/api.service';
 import { EstadoItem, ItemSeguimiento } from '../../core/http/api.models';
 import { PollingService } from '../../core/polling/polling.service';
@@ -21,6 +22,7 @@ interface GrupoComanda { id: number; numero: number; fechaEnvio: string; items: 
 })
 export class SeguimientoPage {
   private readonly api = inject(ApiService);
+  private readonly auth = inject(AuthService);
   private readonly polling = inject(PollingService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly route = inject(ActivatedRoute);
@@ -33,6 +35,7 @@ export class SeguimientoPage {
   protected readonly errorAccion = signal('');
   protected readonly cuentaInexistente = signal(false);
   protected readonly procesando = signal<Set<number>>(new Set());
+  protected readonly esAdmin = computed(() => this.auth.currentUser()?.rol === 'ADMIN');
   protected readonly mesaNumero = computed(() => this.mesaQuery ?? this.items()[0]?.mesaNumero ?? null);
   protected readonly grupos = computed<GrupoComanda[]>(() => {
     const grupos = new Map<number, GrupoComanda>();

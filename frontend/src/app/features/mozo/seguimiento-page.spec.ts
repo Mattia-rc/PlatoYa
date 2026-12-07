@@ -18,6 +18,7 @@ describe('SeguimientoPage', () => {
   });
 
   beforeEach(() => {
+    sessionStorage.setItem('platoya_usuario', JSON.stringify({ id: 2, nombre: 'Martín Mozo', usuario: 'mozo', rol: 'MOZO' }));
     api = jasmine.createSpyObj<ApiService>('ApiService', ['obtenerItemsCuenta', 'entregarItem']);
     TestBed.configureTestingModule({
       imports: [SeguimientoPage],
@@ -30,6 +31,8 @@ describe('SeguimientoPage', () => {
       ],
     });
   });
+
+  afterEach(() => sessionStorage.removeItem('platoya_usuario'));
 
   it('agrupa por comanda y muestra Entregar solamente para LISTO', fakeAsync(() => {
     api.obtenerItemsCuenta.and.returnValue(of([
