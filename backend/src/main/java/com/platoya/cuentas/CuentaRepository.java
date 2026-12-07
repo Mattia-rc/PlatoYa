@@ -22,6 +22,7 @@ public interface CuentaRepository extends JpaRepository<Cuenta, Long> {
     @Query("select c from Cuenta c join fetch c.mesa where c.id = :id")
     Optional<Cuenta> findByIdParaActualizar(Long id);
 
-    @Query(value = "select exists(select 1 from comandas where cuenta_id = :cuentaId)", nativeQuery = true)
-    boolean tieneComandas(Long cuentaId);
+    @Query(value = "select exists(select 1 from items_comanda i join comandas c on c.id = i.comanda_id "
+            + "where c.cuenta_id = :cuentaId and i.estado <> 'ANULADO')", nativeQuery = true)
+    boolean tieneItemsNoAnulados(Long cuentaId);
 }

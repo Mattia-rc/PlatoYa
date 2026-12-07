@@ -9,6 +9,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.OffsetDateTime;
+import java.time.temporal.ChronoUnit;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
@@ -145,17 +148,58 @@ class CuentasTest {
     }
 
     @Test
-    void anularValidaMotivoPermisoYComandas() throws Exception {
+    void anularValidaMotivoPermisoYConsumos() throws Exception {
         Long cuenta = abrir(idMesa(1), "mozo");
         enviar(post("/cuentas/" + cuenta + "/anular"), token("admin"), Map.of("motivo", " "))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.detalles.motivo").exists());
         enviar(post("/cuentas/" + cuenta + "/anular"), token("mozo"), Map.of("motivo", "Error"))
                 .andExpect(status().isForbidden());
 
-        Long mozo = jdbc.queryForObject("SELECT id FROM usuarios WHERE nombre_usuario='mozo'", Long.class);
-        jdbc.update("INSERT INTO comandas(cuenta_id, mozo_id, numero) VALUES (?, ?, 1)", cuenta, mozo);
+        enviarComanda(cuenta, "Gaseosa");
         enviar(post("/cuentas/" + cuenta + "/anular"), token("admin"), Map.of("motivo", "Error"))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.codigo").value("RN-08"));
+    }
+
+    @Test
+    void anularCuenta_conTodosLosItemsAnuladosQuedaAnulada() throws Exception {
+        Long mesa = idMesa(1);
+        Long cuenta = abrir(mesa, "mozo");
+        List<Long> items = enviarComanda(cuenta, "Gaseosa", "Porción de papas");
+        for (Long item : items) {
+            enviar(post("/items/" + item + "/anular"), token("mozo"), Map.of()).andExpect(status().isOk());
+        }
+
+        enviar(post("/cuentas/" + cuenta + "/anular"), token("admin"), Map.of("motivo", "cliente se retiró"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.estado").value("OCUPADA"))
+                .andExpect(jsonPath("$.cuentaId").value(nullValue()));
+
+        Map<String, Object> fila = jdbc.queryForMap(
+                "SELECT estado, motivo_anulacion, fecha_cierre FROM cuentas WHERE id=?", cuenta);
+        assertThat(fila.get("estado")).isEqualTo("ANULADA");
+        assertThat(fila.get("motivo_anulacion")).isEqualTo("cliente se retiró");
+        assertThat(fila.get("fecha_cierre")).isNotNull();
+        assertThat(jdbc.queryForObject("SELECT estado FROM mesas WHERE id=?", String.class, mesa))
+                .isEqualTo("OCUPADA");
+    }
+
+    @Test
+    void anularCuenta_conItemNoAnuladoDevuelveRN08() throws Exception {
+        Long cuenta = abrir(idMesa(1), "mozo");
+        List<Long> items = enviarComanda(cuenta, "Gaseosa", "Porción de papas");
+        enviar(post("/items/" + items.get(1) + "/anular"), token("mozo"), Map.of()).andExpect(status().isOk());
+        OffsetDateTime base = OffsetDateTime.now().truncatedTo(ChronoUnit.MICROS).minusMinutes(10);
+        jdbc.update("UPDATE items_comanda SET estado='ENTREGADO', fecha_preparacion=?, fecha_listo=?, "
+                + "fecha_entrega=? WHERE id=?", base.plusMinutes(1), base.plusMinutes(2), base.plusMinutes(3),
+                items.get(0));
+        Map<String, Object> antes = jdbc.queryForMap("SELECT * FROM cuentas WHERE id=?", cuenta);
+
+        enviar(post("/cuentas/" + cuenta + "/anular"), token("admin"), Map.of("motivo", "error"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.codigo").value("RN-08"))
+                .andExpect(jsonPath("$.mensaje").value("No se puede anular una cuenta con consumos sin anular."));
+
+        assertThat(jdbc.queryForMap("SELECT * FROM cuentas WHERE id=?", cuenta)).isEqualTo(antes);
     }
 
     @Test
@@ -235,6 +279,18 @@ class CuentasTest {
         String cuerpo = enviar(post("/cuentas"), token(usuario), Map.of("mesaId", mesaId))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
         return ((Number) JsonPath.read(cuerpo, "$.cuentaId")).longValue();
+    }
+
+    private List<Long> enviarComanda(Long cuenta, String... productos) throws Exception {
+        List<Map<String, Object>> lineas = Arrays.stream(productos)
+                .<Map<String, Object>>map(nombre -> Map.of("productoId",
+                        jdbc.queryForObject("SELECT id FROM productos WHERE nombre=?", Long.class, nombre),
+                        "cantidad", 1))
+                .toList();
+        String cuerpo = enviar(post("/cuentas/" + cuenta + "/comandas"), token("mozo"), Map.of("items", lineas))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        List<Number> ids = JsonPath.read(cuerpo, "$.items[*].id");
+        return ids.stream().map(Number::longValue).toList();
     }
 
     private Long idMesa(int numero) {
