@@ -119,6 +119,23 @@ public class ItemComanda {
         fechaEntrega = fecha;
     }
 
+    public void anular(Usuario responsable, String motivo, OffsetDateTime fecha) {
+        if (estado == EstadoItem.ANULADO) {
+            throw new NegocioException(null, "El ítem ya está anulado.");
+        }
+        // Se normaliza también acá y no solo en el DTO: un motivo en blanco violaría ck_items_motivo.
+        String motivoNormalizado = motivo == null || motivo.isBlank() ? null : motivo.strip();
+        boolean comenzado = fechaPreparacion != null;
+        if (comenzado && motivoNormalizado == null) {
+            throw new NegocioException("RN-17", "El motivo es obligatorio porque la preparación ya comenzó.");
+        }
+        estado = EstadoItem.ANULADO;
+        fechaAnulacion = fecha;
+        anuladoPor = responsable;
+        motivoAnulacion = motivoNormalizado;
+        merma = comenzado;
+    }
+
     public Long getId() { return id; }
     public Comanda getComanda() { return comanda; }
     public Producto getProducto() { return producto; }

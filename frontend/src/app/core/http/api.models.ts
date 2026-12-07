@@ -66,7 +66,12 @@ export interface ItemSeguimiento {
   fechaPreparacion: string | null;
   fechaListo: string | null;
   fechaEntrega: string | null;
+  fechaAnulacion: string | null;
+  anuladoPorNombre: string | null;
+  motivoAnulacion: string | null;
+  merma: boolean;
 }
+export interface AnularItemRequest { motivo: string | null; }
 
 export interface KpiPreparacion {
   totalItems: number;
