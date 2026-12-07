@@ -18,6 +18,9 @@ public interface CuentaRepository extends JpaRepository<Cuenta, Long> {
     @Query("select c from Cuenta c join fetch c.mesa where c.mesa in :mesas and c.estado in :estados")
     List<Cuenta> findActivasByMesas(Collection<Mesa> mesas, Collection<EstadoCuenta> estados);
 
+    @Query("select c from Cuenta c join fetch c.mesa where c.id = :id")
+    Optional<Cuenta> findConMesaById(Long id);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select c from Cuenta c join fetch c.mesa where c.id = :id")
     Optional<Cuenta> findByIdParaActualizar(Long id);
