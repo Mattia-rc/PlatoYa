@@ -64,8 +64,11 @@ export interface ItemSeguimiento {
   destino: Destino;
   fechaEnvio: string;
   fechaPreparacion: string | null;
+  preparadoPorNombre: string | null;
   fechaListo: string | null;
+  listoPorNombre: string | null;
   fechaEntrega: string | null;
+  entregadoPorNombre: string | null;
   fechaAnulacion: string | null;
   anuladoPorNombre: string | null;
   motivoAnulacion: string | null;

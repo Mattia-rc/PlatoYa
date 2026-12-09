@@ -13,9 +13,9 @@ describe('SeguimientoPage', () => {
   const item = (id: number, comandaId: number, estado: ItemSeguimiento['estado']): ItemSeguimiento => ({
     id, cuentaId: 101, comandaId, numeroComanda: comandaId, mesaNumero: 2,
     nombreProducto: `Producto ${id}`, cantidad: 1, observacion: null, estado, destino: 'COCINA',
-    fechaEnvio: `2026-12-05T12:0${comandaId}:00-03:00`, fechaPreparacion: null,
-    fechaListo: estado === 'LISTO' ? '2026-12-05T12:05:00-03:00' : null, fechaEntrega: null,
-    fechaAnulacion: null, anuladoPorNombre: null, motivoAnulacion: null, merma: false,
+    fechaEnvio: `2026-12-05T12:0${comandaId}:00-03:00`, fechaPreparacion: null, preparadoPorNombre: null,
+    fechaListo: estado === 'LISTO' ? '2026-12-05T12:05:00-03:00' : null, listoPorNombre: null,
+    fechaEntrega: null, entregadoPorNombre: null, fechaAnulacion: null, anuladoPorNombre: null, motivoAnulacion: null, merma: false,
   });
 
   beforeEach(() => {
@@ -117,14 +117,14 @@ describe('SeguimientoPage', () => {
     discardPeriodicTasks();
   }));
 
-  it('muestra Anular al admin en todos los ítems no anulados, sin Entregar ni Nueva comanda', fakeAsync(() => {
+  it('muestra Anular al admin en los ítems no anulados ni entregados, sin Entregar ni Nueva comanda', fakeAsync(() => {
     sessionStorage.setItem('platoya_usuario', JSON.stringify({ id: 1, nombre: 'Ana Administración', usuario: 'admin', rol: 'ADMIN' }));
     api.obtenerItemsCuenta.and.returnValue(of(todosLosEstados()));
     const fixture = TestBed.createComponent(SeguimientoPage);
     tick(0);
     fixture.detectChanges();
 
-    expect(accionesPorFila(fixture)).toEqual([['Anular'], ['Anular'], ['Anular'], ['Anular'], []]);
+    expect(accionesPorFila(fixture)).toEqual([['Anular'], ['Anular'], ['Anular'], [], []]);
     expect(fixture.nativeElement.textContent).not.toContain('Entregar');
     expect(fixture.nativeElement.textContent).not.toContain('Nueva comanda');
     discardPeriodicTasks();

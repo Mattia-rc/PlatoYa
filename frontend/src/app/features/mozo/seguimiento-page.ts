@@ -114,7 +114,7 @@ export class SeguimientoPage {
   }
 
   protected puedeAnular(item: ItemSeguimiento): boolean {
-    if (this.esAdmin()) return item.estado !== 'ANULADO';
+    if (this.esAdmin()) return item.estado !== 'ANULADO' && item.estado !== 'ENTREGADO';
     return item.estado === 'PENDIENTE' || item.estado === 'EN_PREPARACION';
   }
 

@@ -13,9 +13,13 @@ describe('ApiService en modo mock', () => {
 
   afterEach(() => sessionStorage.removeItem('platoya_usuario'));
 
-  const iniciarSesion = (rol: 'MOZO' | 'ADMIN') => sessionStorage.setItem('platoya_usuario', JSON.stringify(rol === 'MOZO'
-    ? { id: 2, nombre: 'Martín Mozo', usuario: 'mozo', rol }
-    : { id: 1, nombre: 'Ana Administración', usuario: 'admin', rol }));
+  const sesiones = {
+    ADMIN: { id: 1, nombre: 'Ana Administración', usuario: 'admin', rol: 'ADMIN' },
+    MOZO: { id: 2, nombre: 'Martín Mozo', usuario: 'mozo', rol: 'MOZO' },
+    COCINA: { id: 3, nombre: 'Carla Cocina', usuario: 'cocina', rol: 'COCINA' },
+  };
+  const iniciarSesion = (rol: keyof typeof sesiones) =>
+    sessionStorage.setItem('platoya_usuario', JSON.stringify(sesiones[rol]));
 
   it('permite ingresar como admin con la contraseña de demostración', async () => {
     const response = await firstValueFrom(service.login({ usuario: 'admin', contrasena: '1234' }));
@@ -108,6 +112,36 @@ describe('ApiService en modo mock', () => {
     const anulado = await firstValueFrom(service.anularItem(2, 'plato devuelto'));
     expect(anulado.merma).toBeTrue();
     expect(anulado.anuladoPorNombre).toBe('Ana Administración');
+  });
+
+  it('registra quién prepara, termina y entrega un ítem en el seguimiento en mocks', async () => {
+    iniciarSesion('COCINA');
+    await firstValueFrom(service.cambiarEstadoItem(1, 'EN_PREPARACION'));
+    await firstValueFrom(service.cambiarEstadoItem(1, 'LISTO'));
+    iniciarSesion('MOZO');
+    await firstValueFrom(service.entregarItem(1));
+
+    const items = await firstValueFrom(service.obtenerItemsCuenta(101));
+    const entregado = items.find((item) => item.id === 1);
+    expect(entregado?.preparadoPorNombre).toBe('Carla Cocina');
+    expect(entregado?.listoPorNombre).toBe('Carla Cocina');
+    expect(entregado?.entregadoPorNombre).toBe('Martín Mozo');
+    expect(items.find((item) => item.id === 4)?.preparadoPorNombre).toBeNull();
+  });
+
+  it('rechaza con 409 RN-20 que el admin anule un ítem entregado en mocks', async () => {
+    iniciarSesion('COCINA');
+    await firstValueFrom(service.cambiarEstadoItem(1, 'EN_PREPARACION'));
+    await firstValueFrom(service.cambiarEstadoItem(1, 'LISTO'));
+    iniciarSesion('MOZO');
+    await firstValueFrom(service.entregarItem(1));
+
+    iniciarSesion('ADMIN');
+    await expectAsync(firstValueFrom(service.anularItem(1, 'Reclamo del cliente'))).toBeRejectedWith(jasmine.objectContaining({
+      status: 409, error: { codigo: 'RN-20', mensaje: 'Un ítem entregado no se puede anular.' },
+    }));
+    const items = await firstValueFrom(service.obtenerItemsCuenta(101));
+    expect(items.find((item) => item.id === 1)?.estado).toBe('ENTREGADO');
   });
 
   it('rechaza con 409 sin código un ítem ya anulado en mocks', async () => {
