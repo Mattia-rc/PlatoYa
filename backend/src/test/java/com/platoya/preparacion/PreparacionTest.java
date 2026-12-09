@@ -2,6 +2,8 @@ package com.platoya.preparacion;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.time.OffsetDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
 
@@ -166,8 +168,9 @@ class PreparacionTest {
                 .isEmpty();
 
         jdbc.update("UPDATE items_comanda SET estado = 'ANULADO', fecha_preparacion = NULL, preparado_por_id = NULL, "
-                + "fecha_listo = NULL, listo_por_id = NULL, fecha_entrega = NULL, entregado_por_id = NULL, fecha_anulacion = now(), anulado_por_id = "
-                + "(SELECT id FROM usuarios WHERE nombre_usuario = 'admin'), merma = false WHERE id = ?", datos.itemCocina());
+                + "fecha_listo = NULL, listo_por_id = NULL, fecha_entrega = NULL, entregado_por_id = NULL, "
+                + "fecha_anulacion = ?, anulado_por_id = (SELECT id FROM usuarios WHERE nombre_usuario = 'admin'), "
+                + "merma = false WHERE id = ?", ahora(), datos.itemCocina());
         assertThat(JsonPath.<List<Number>>read(get("/preparacion/items?destino=COCINA", cocina).getBody(), "$[*].id"))
                 .extracting(Number::longValue).containsExactly(datos.itemCocina());
 
@@ -181,8 +184,8 @@ class PreparacionTest {
     @Test
     void cambiarEstado_itemAnuladoDevuelve409() {
         Datos datos = crearComandaMixta();
-        jdbc.update("UPDATE items_comanda SET estado = 'ANULADO', fecha_anulacion = now(), anulado_por_id = "
-                + "(SELECT id FROM usuarios WHERE nombre_usuario = 'admin') WHERE id = ?", datos.itemCocina());
+        jdbc.update("UPDATE items_comanda SET estado = 'ANULADO', fecha_anulacion = ?, anulado_por_id = "
+                + "(SELECT id FROM usuarios WHERE nombre_usuario = 'admin') WHERE id = ?", ahora(), datos.itemCocina());
 
         ResponseEntity<String> respuesta = patch(datos.itemCocina(), token("cocina"), "EN_PREPARACION");
 
@@ -242,6 +245,10 @@ class PreparacionTest {
                 + "listo_por_id = " + COCINA + ", "
                 + "fecha_entrega = TIMESTAMPTZ '2026-12-04 12:20:00-03', entregado_por_id = " + MOZO
                 + " WHERE id = ?", minutos, itemId);
+    }
+
+    private static OffsetDateTime ahora() {
+        return OffsetDateTime.now().truncatedTo(ChronoUnit.MICROS);
     }
 
     private Map<String, Object> responsables(Long itemId) {

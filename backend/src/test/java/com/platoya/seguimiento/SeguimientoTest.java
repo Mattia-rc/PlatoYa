@@ -74,7 +74,8 @@ class SeguimientoTest {
         Long segundaComanda = JsonPath.<Number>read(segunda.getBody(), "$.id").longValue();
         OffsetDateTime base = OffsetDateTime.now().truncatedTo(ChronoUnit.MICROS).minusMinutes(10);
         jdbc.update("UPDATE items_comanda SET estado = 'ANULADO', fecha_preparacion = ?, preparado_por_id = "
-                + COCINA + ", fecha_anulacion = ?, anulado_por_id = (SELECT id FROM usuarios WHERE nombre_usuario = 'mozo'), "
+                + COCINA + ", fecha_anulacion = ?, "
+                + "anulado_por_id = (SELECT id FROM usuarios WHERE nombre_usuario = 'mozo'), "
                 + "motivo_anulacion = 'cliente desiste', merma = true WHERE id = ?",
                 base.plusMinutes(1), base.plusMinutes(2), datos.itemCocina());
 
@@ -125,7 +126,8 @@ class SeguimientoTest {
     @Test
     void listar_devuelveLosResponsablesDeCadaTransicion() {
         Long cuenta = abrirCuenta();
-        Long hamburguesa = jdbc.queryForObject("SELECT id FROM productos WHERE nombre = 'Hamburguesa completa'", Long.class);
+        Long hamburguesa = jdbc.queryForObject("SELECT id FROM productos WHERE nombre = 'Hamburguesa completa'",
+                Long.class);
         Long cerveza = jdbc.queryForObject("SELECT id FROM productos WHERE nombre = 'Cerveza (pinta)'", Long.class);
         String mozo = token("mozo");
         ResponseEntity<String> comanda = post("/cuentas/" + cuenta + "/comandas", mozo,
