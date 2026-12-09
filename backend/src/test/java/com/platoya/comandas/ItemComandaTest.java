@@ -25,6 +25,7 @@ class ItemComandaTest {
     private static final OffsetDateTime ANULACION = OffsetDateTime.parse("2026-12-08T21:55:00-03:00");
 
     private final Usuario mozo = new Usuario("Mozo de prueba", "mozo", "hash", Rol.MOZO);
+    private final Usuario cocina = new Usuario("Cocina de prueba", "cocina", "hash", Rol.COCINA);
 
     @Test
     void anular_pendienteSinMotivoQuedaAnuladoSinMerma() {
@@ -120,16 +121,16 @@ class ItemComandaTest {
         assertThat(item.getMotivoAnulacion()).isEqualTo("cliente desiste");
     }
 
-    private static ItemComanda itemEn(EstadoItem estado) {
+    private ItemComanda itemEn(EstadoItem estado) {
         Producto papas = new Producto(new Categoria("Minutas", Destino.COCINA), "Porción de papas",
                 new BigDecimal("7000.00"), Destino.COCINA);
         ItemComanda item = ItemComanda.pendiente(null, papas, 1, null);
         if (estado == EstadoItem.PENDIENTE) return item;
-        item.iniciarPreparacion(PREPARACION);
+        item.iniciarPreparacion(cocina, PREPARACION);
         if (estado == EstadoItem.EN_PREPARACION) return item;
-        item.marcarListo(LISTO);
+        item.marcarListo(cocina, LISTO);
         if (estado == EstadoItem.LISTO) return item;
-        item.entregar(ENTREGA);
+        item.entregar(mozo, ENTREGA);
         return item;
     }
 }

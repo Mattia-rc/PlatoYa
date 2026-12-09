@@ -26,6 +26,9 @@ import com.jayway.jsonpath.JsonPath;
 @Testcontainers
 class PreparacionTest {
 
+    private static final String COCINA = "(SELECT id FROM usuarios WHERE nombre_usuario = 'cocina')";
+    private static final String MOZO = "(SELECT id FROM usuarios WHERE nombre_usuario = 'mozo')";
+
     @Container
     @ServiceConnection
     static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:16");
@@ -135,8 +138,9 @@ class PreparacionTest {
     void resumen_calculaCantidadesYPromedio() {
         Datos datos = crearComandaMixta();
         jdbc.update("UPDATE items_comanda SET estado = 'LISTO', "
-                + "fecha_preparacion = TIMESTAMPTZ '2026-12-04 12:00:00-03', "
-                + "fecha_listo = TIMESTAMPTZ '2026-12-04 12:08:00-03' WHERE id = ?", datos.itemCocina());
+                + "fecha_preparacion = TIMESTAMPTZ '2026-12-04 12:00:00-03', preparado_por_id = " + COCINA + ", "
+                + "fecha_listo = TIMESTAMPTZ '2026-12-04 12:08:00-03', listo_por_id = " + COCINA + " WHERE id = ?",
+                datos.itemCocina());
 
         ResponseEntity<String> respuesta = get("/preparacion/resumen?destino=COCINA", token("cocina"));
 
@@ -155,8 +159,8 @@ class PreparacionTest {
         assertThat(JsonPath.<List<Number>>read(get("/preparacion/items?destino=COCINA", cocina).getBody(), "$[*].id"))
                 .isEmpty();
 
-        jdbc.update("UPDATE items_comanda SET estado = 'ANULADO', fecha_preparacion = NULL, fecha_listo = NULL, "
-                + "fecha_entrega = NULL, fecha_anulacion = now(), anulado_por_id = "
+        jdbc.update("UPDATE items_comanda SET estado = 'ANULADO', fecha_preparacion = NULL, preparado_por_id = NULL, "
+                + "fecha_listo = NULL, listo_por_id = NULL, fecha_entrega = NULL, entregado_por_id = NULL, fecha_anulacion = now(), anulado_por_id = "
                 + "(SELECT id FROM usuarios WHERE nombre_usuario = 'admin'), merma = false WHERE id = ?", datos.itemCocina());
         assertThat(JsonPath.<List<Number>>read(get("/preparacion/items?destino=COCINA", cocina).getBody(), "$[*].id"))
                 .extracting(Number::longValue).containsExactly(datos.itemCocina());
@@ -227,9 +231,11 @@ class PreparacionTest {
 
     private void entregarPorSql(Long itemId, int minutos) {
         jdbc.update("UPDATE items_comanda SET estado = 'ENTREGADO', "
-                + "fecha_preparacion = TIMESTAMPTZ '2026-12-04 12:00:00-03', "
+                + "fecha_preparacion = TIMESTAMPTZ '2026-12-04 12:00:00-03', preparado_por_id = " + COCINA + ", "
                 + "fecha_listo = TIMESTAMPTZ '2026-12-04 12:00:00-03' + (? * interval '1 minute'), "
-                + "fecha_entrega = TIMESTAMPTZ '2026-12-04 12:20:00-03' WHERE id = ?", minutos, itemId);
+                + "listo_por_id = " + COCINA + ", "
+                + "fecha_entrega = TIMESTAMPTZ '2026-12-04 12:20:00-03', entregado_por_id = " + MOZO
+                + " WHERE id = ?", minutos, itemId);
     }
 
     private ResponseEntity<String> patch(Long id, String token, String estado) {

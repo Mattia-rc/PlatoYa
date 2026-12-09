@@ -57,7 +57,8 @@ class SeguimientoConcurrenciaTest {
         Long item = JsonPath.<Number>read(post("/cuentas/" + cuenta + "/comandas", mozo,
                 Map.of("items", List.of(Map.of("productoId", producto, "cantidad", 1)))).getBody(), "$.items[0].id").longValue();
         jdbc.update("UPDATE items_comanda SET estado = 'LISTO', fecha_preparacion = now() - interval '5 minutes', "
-                + "fecha_listo = now() WHERE id = ?", item);
+                + "preparado_por_id = (SELECT id FROM usuarios WHERE nombre_usuario = 'cocina'), fecha_listo = now(), "
+                + "listo_por_id = (SELECT id FROM usuarios WHERE nombre_usuario = 'cocina') WHERE id = ?", item);
 
         ExecutorService hilos = Executors.newFixedThreadPool(2);
         try (Connection bloqueo = dataSource.getConnection()) {

@@ -40,6 +40,9 @@ import com.platoya.common.error.GlobalExceptionHandler;
 @Testcontainers
 class AnulacionTest {
 
+    private static final String COCINA = "(SELECT id FROM usuarios WHERE nombre_usuario = 'cocina')";
+    private static final String MOZO = "(SELECT id FROM usuarios WHERE nombre_usuario = 'mozo')";
+
     @Container @ServiceConnection
     static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:16");
 
@@ -310,11 +313,14 @@ class AnulacionTest {
         OffsetDateTime entrega = base.plusMinutes(3);
         switch (estado) {
             case EN_PREPARACION -> jdbc.update("UPDATE items_comanda SET estado = 'EN_PREPARACION', "
-                    + "fecha_preparacion = ? WHERE id = ?", preparacion, item);
+                    + "fecha_preparacion = ?, preparado_por_id = " + COCINA + " WHERE id = ?", preparacion, item);
             case LISTO -> jdbc.update("UPDATE items_comanda SET estado = 'LISTO', fecha_preparacion = ?, "
-                    + "fecha_listo = ? WHERE id = ?", preparacion, listo, item);
+                    + "preparado_por_id = " + COCINA + ", fecha_listo = ?, listo_por_id = " + COCINA
+                    + " WHERE id = ?", preparacion, listo, item);
             case ENTREGADO -> jdbc.update("UPDATE items_comanda SET estado = 'ENTREGADO', fecha_preparacion = ?, "
-                    + "fecha_listo = ?, fecha_entrega = ? WHERE id = ?", preparacion, listo, entrega, item);
+                    + "preparado_por_id = " + COCINA + ", fecha_listo = ?, listo_por_id = " + COCINA
+                    + ", fecha_entrega = ?, entregado_por_id = " + MOZO + " WHERE id = ?",
+                    preparacion, listo, entrega, item);
             default -> throw new IllegalArgumentException(estado.name());
         }
     }

@@ -42,6 +42,8 @@ class AnulacionConcurrenciaTest {
 
     private static final String BLOQUEAR_ITEM = "SELECT id FROM items_comanda WHERE id = ? FOR UPDATE";
     private static final String BLOQUEAR_CUENTA = "SELECT id FROM cuentas WHERE id = ? FOR UPDATE";
+    private static final String COCINA = "(SELECT id FROM usuarios WHERE nombre_usuario = 'cocina')";
+    private static final String MOZO = "(SELECT id FROM usuarios WHERE nombre_usuario = 'mozo')";
 
     @Container @ServiceConnection
     static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:16");
@@ -124,7 +126,8 @@ class AnulacionConcurrenciaTest {
     @ValueSource(booleans = {true, false})
     void anular_simultaneoConEntregarQuedaAnuladoConMerma(boolean anularPrimero) throws Exception {
         Datos datos = crearCuentaConPapas();
-        jdbc.update("UPDATE items_comanda SET estado = 'LISTO', fecha_preparacion = ?, fecha_listo = ? WHERE id = ?",
+        jdbc.update("UPDATE items_comanda SET estado = 'LISTO', fecha_preparacion = ?, preparado_por_id = " + COCINA
+                + ", fecha_listo = ?, listo_por_id = " + COCINA + " WHERE id = ?",
                 base.plusMinutes(1), base.plusMinutes(2), datos.item());
         String admin = token("admin");
         String mozo = token("mozo");
@@ -150,8 +153,9 @@ class AnulacionConcurrenciaTest {
     @Test
     void anular_esperaLaCuentaYRechazaSiQuedoPagada() throws Exception {
         Datos datos = crearCuentaConPapas();
-        jdbc.update("UPDATE items_comanda SET estado = 'ENTREGADO', fecha_preparacion = ?, fecha_listo = ?, "
-                + "fecha_entrega = ? WHERE id = ?", base.plusMinutes(1), base.plusMinutes(2), base.plusMinutes(3),
+        jdbc.update("UPDATE items_comanda SET estado = 'ENTREGADO', fecha_preparacion = ?, preparado_por_id = "
+                + COCINA + ", fecha_listo = ?, listo_por_id = " + COCINA + ", fecha_entrega = ?, entregado_por_id = "
+                + MOZO + " WHERE id = ?", base.plusMinutes(1), base.plusMinutes(2), base.plusMinutes(3),
                 datos.item());
         String admin = token("admin");
 

@@ -45,10 +45,10 @@ public class SeguimientoService {
     }
 
     @Transactional
-    public ItemSeguimientoResponse entregar(Long itemId) {
+    public ItemSeguimientoResponse entregar(Long itemId, Long usuarioId) {
         ItemComanda item = items.findByIdParaActualizar(itemId)
                 .orElseThrow(() -> new RecursoNoEncontradoException("El ítem no existe."));
-        item.entregar(OffsetDateTime.now().truncatedTo(ChronoUnit.MICROS));
+        item.entregar(usuarios.getReferenceById(usuarioId), ahora());
         return ItemSeguimientoResponse.de(item);
     }
 

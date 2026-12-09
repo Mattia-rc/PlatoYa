@@ -28,6 +28,8 @@ import com.jayway.jsonpath.JsonPath;
 @Testcontainers
 class SeguimientoTest {
 
+    private static final String COCINA = "(SELECT id FROM usuarios WHERE nombre_usuario = 'cocina')";
+
     @Container @ServiceConnection
     static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:16");
 
@@ -71,8 +73,8 @@ class SeguimientoTest {
                 Map.of("items", List.of(Map.of("productoId", gaseosa, "cantidad", 1))));
         Long segundaComanda = JsonPath.<Number>read(segunda.getBody(), "$.id").longValue();
         OffsetDateTime base = OffsetDateTime.now().truncatedTo(ChronoUnit.MICROS).minusMinutes(10);
-        jdbc.update("UPDATE items_comanda SET estado = 'ANULADO', fecha_preparacion = ?, fecha_anulacion = ?, "
-                + "anulado_por_id = (SELECT id FROM usuarios WHERE nombre_usuario = 'mozo'), "
+        jdbc.update("UPDATE items_comanda SET estado = 'ANULADO', fecha_preparacion = ?, preparado_por_id = "
+                + COCINA + ", fecha_anulacion = ?, anulado_por_id = (SELECT id FROM usuarios WHERE nombre_usuario = 'mozo'), "
                 + "motivo_anulacion = 'cliente desiste', merma = true WHERE id = ?",
                 base.plusMinutes(1), base.plusMinutes(2), datos.itemCocina());
 
@@ -122,8 +124,8 @@ class SeguimientoTest {
         String mozo = token("mozo");
 
         assert409SinCodigo(post("/items/" + datos.itemCocina() + "/entregar", mozo, Map.of()));
-        jdbc.update("UPDATE items_comanda SET estado = 'EN_PREPARACION', fecha_preparacion = now() WHERE id = ?",
-                datos.itemCocina());
+        jdbc.update("UPDATE items_comanda SET estado = 'EN_PREPARACION', fecha_preparacion = now(), "
+                + "preparado_por_id = " + COCINA + " WHERE id = ?", datos.itemCocina());
         assert409SinCodigo(post("/items/" + datos.itemCocina() + "/entregar", mozo, Map.of()));
         prepararListo(datos.itemCocina());
         assertThat(post("/items/" + datos.itemCocina() + "/entregar", mozo, Map.of()).getStatusCode().value()).isEqualTo(200);
@@ -225,7 +227,8 @@ class SeguimientoTest {
 
     private void prepararListo(Long itemId) {
         jdbc.update("UPDATE items_comanda SET estado = 'LISTO', fecha_preparacion = now() - interval '5 minutes', "
-                + "fecha_listo = now() WHERE id = ?", itemId);
+                + "preparado_por_id = " + COCINA + ", fecha_listo = now(), listo_por_id = " + COCINA
+                + " WHERE id = ?", itemId);
     }
 
     private void assert409SinCodigo(ResponseEntity<String> respuesta) {

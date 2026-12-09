@@ -42,7 +42,7 @@ public class PreparacionController {
     @PatchMapping("/items/{id}/estado")
     public ItemPreparacionResponse cambiarEstado(@PathVariable Long id,
             @Valid @RequestBody CambiarEstadoPreparacionRequest request, @AuthenticationPrincipal Jwt jwt) {
-        return servicio.cambiarEstado(id, request.estado(), rol(jwt));
+        return servicio.cambiarEstado(id, request.estado(), Long.valueOf(jwt.getSubject()), rol(jwt));
     }
 
     private static String rol(Jwt jwt) {

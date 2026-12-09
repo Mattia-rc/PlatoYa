@@ -39,13 +39,13 @@ class MigracionesTest {
     private JdbcTemplate jdbc;
 
     @Test
-    void flyway_aplicaV1yV2_yJpaValidaEsquema() {
+    void flyway_aplicaV1aV3_yJpaValidaEsquema() {
         // Si ddl-auto=validate fallara, el contexto no levantaría y el test no llegaría acá.
         List<MigrationInfo> aplicadas = Arrays.stream(flyway.info().applied()).toList();
 
         assertThat(aplicadas)
                 .extracting(info -> info.getVersion().getVersion())
-                .containsExactly("1", "2");
+                .containsExactly("1", "2", "3");
         assertThat(aplicadas)
                 .extracting(MigrationInfo::getState)
                 .containsOnly(MigrationState.SUCCESS);

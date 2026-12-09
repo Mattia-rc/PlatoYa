@@ -15,6 +15,8 @@ import com.platoya.comandas.ItemComanda;
 import com.platoya.comandas.ItemComandaRepository;
 import com.platoya.common.error.RecursoNoEncontradoException;
 import com.platoya.cuentas.EstadoCuenta;
+import com.platoya.usuarios.Usuario;
+import com.platoya.usuarios.UsuarioRepository;
 
 @Service
 public class PreparacionService {
@@ -23,9 +25,11 @@ public class PreparacionService {
             EstadoItem.EN_PREPARACION, EstadoItem.LISTO);
 
     private final ItemComandaRepository items;
+    private final UsuarioRepository usuarios;
 
-    public PreparacionService(ItemComandaRepository items) {
+    public PreparacionService(ItemComandaRepository items, UsuarioRepository usuarios) {
         this.items = items;
+        this.usuarios = usuarios;
     }
 
     @Transactional(readOnly = true)
@@ -48,15 +52,16 @@ public class PreparacionService {
     }
 
     @Transactional
-    public ItemPreparacionResponse cambiarEstado(Long id, EstadoPreparacion estado, String rol) {
+    public ItemPreparacionResponse cambiarEstado(Long id, EstadoPreparacion estado, Long usuarioId, String rol) {
         ItemComanda item = items.findByIdParaActualizar(id)
                 .orElseThrow(() -> new RecursoNoEncontradoException("El ítem no existe."));
         validarSector(item.getDestino(), rol);
+        Usuario responsable = usuarios.getReferenceById(usuarioId);
         OffsetDateTime fecha = ahora();
         if (estado == EstadoPreparacion.EN_PREPARACION) {
-            item.iniciarPreparacion(fecha);
+            item.iniciarPreparacion(responsable, fecha);
         } else {
-            item.marcarListo(fecha);
+            item.marcarListo(responsable, fecha);
         }
         return ItemPreparacionResponse.de(item);
     }
