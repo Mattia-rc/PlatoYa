@@ -105,7 +105,7 @@ PlatoYa, además de resolver el problema, **genera los datos que hoy no existen*
 | **MOZO**   | Abre mesas, carga ítems, envía comandas, ve el estado de sus pedidos, marca ítems como entregados, anula ítems pendientes o en preparación, solicita la cuenta. Cualquier mozo puede operar cualquier mesa. |
 | **COCINA** | Ve solo los ítems con destino cocina, ordenados por hora de envío. Cambia su estado a *En preparación* y *Listo*.                                                                                           |
 | **BARRA**  | Igual que cocina, pero para los ítems con destino barra.                                                                                                                                                    |
-| **ADMIN**  | Administra mesas, categorías, productos y usuarios. Cumple la función de caja: registra el pago, cierra cuentas y libera mesas. Es el único que puede anular ítems ya listos o entregados.                  |
+| **ADMIN**  | Administra mesas, categorías, productos y usuarios. Cumple la función de caja: registra el pago, cierra cuentas y libera mesas. Es el único que puede anular ítems listos; un ítem entregado no se anula.    |
 
 > En el MVP, la caja está dentro del rol `ADMIN`.
 
@@ -159,7 +159,6 @@ stateDiagram-v2
     PENDIENTE --> ANULADO: Mozo (sin motivo obligatorio)
     EN_PREPARACION --> ANULADO: Mozo, con motivo (merma)
     LISTO --> ANULADO: Solo Admin, con motivo (merma)
-    ENTREGADO --> ANULADO: Solo Admin, con motivo (merma)
 ```
 
 **Estado calculado de la comanda:**
@@ -200,13 +199,13 @@ entregados y otros todavía pendientes.
 - **RN-13:** El destino del ítem se toma del producto (o de su categoría, si el producto no tiene uno propio) y **se copia en el ítem** al cargarlo.
 - **RN-14:** Cada sector ve **solo los ítems de su destino**, agrupados por comanda y ordenados por hora de envío.
 - **RN-15:** El estado se maneja **por ítem**. En una misma comanda, las bebidas pueden estar `LISTO` mientras los platos siguen `EN_PREPARACION`.
-- **RN-16:** El sector cambia el estado a `EN_PREPARACION` y `LISTO`. El mozo lo cambia a `ENTREGADO`.
+- **RN-16:** El sector cambia el estado a `EN_PREPARACION` y `LISTO`. El mozo lo cambia a `ENTREGADO`, y se registra el usuario que hizo cada cambio, junto con la fecha.
 
 **Anulaciones**
 - **RN-17:** Un ítem anulado nunca se borra: queda `ANULADO`, con fecha y usuario responsable, y no se cobra. El motivo es opcional si estaba `PENDIENTE` y obligatorio si la   preparación ya había comenzado.
 - **RN-18:** Un ítem `PENDIENTE` lo puede anular el mozo sin autorización.
 - **RN-19:** Un ítem `EN_PREPARACION` lo puede anular el mozo con **motivo obligatorio**. Queda marcado como **merma**.
-- **RN-20:** Un ítem `LISTO` o `ENTREGADO` solo lo puede anular el **Admin**, con motivo obligatorio. Queda marcado como merma.
+- **RN-20:** Un ítem `LISTO` solo lo puede anular el **Admin**, con motivo obligatorio, y queda marcado como merma. Un ítem `ENTREGADO` no se puede anular en el MVP.
 - **RN-21:** El sector ve los ítems anulados **tachados** para no prepararlos.
 
 **Precios y valores históricos**
@@ -326,6 +325,7 @@ Escala: *Nulo · Básico (cursada) · Intermedio (proyecto propio) · Avanzado (
 - Métricas básicas: facturación diaria, productos más vendidos, tiempos de preparación y merma. Se apoyan en los datos que genera el MVP.
 - Actualización en tiempo real con **WebSocket** y avisos visuales o sonoros cuando un ítem pasa a `LISTO`.
 - Reservas de mesas.
+- Correcciones posteriores a la entrega (bonificación, devolución, reclamo).
 
 ### 7.3 Fuera de alcance
 - Pasarelas de pago, posnet o QR integrados (solo se **registra** el medio de pago).

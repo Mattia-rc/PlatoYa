@@ -103,7 +103,7 @@ algunos módulos dependen de otros.
 - Los ítems anulados permanecerán registrados y no se cobrarán.
 - El mozo podrá anular un ítem PENDIENTE.
 - El mozo podrá anular un ítem EN_PREPARACION con motivo obligatorio.
-- Solo ADMIN podrá anular ítems LISTO o ENTREGADO.
+- Solo ADMIN podrá anular ítems LISTO. Un ítem ENTREGADO no se anula.
 - Las anulaciones posteriores al inicio de preparación registrarán merma.
 - El sector visualizará los ítems anulados tachados.
 - No se podrán modificar consumos de una cuenta pagada.
