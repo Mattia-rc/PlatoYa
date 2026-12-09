@@ -111,7 +111,7 @@ class AnulacionTest {
     }
 
     @ParameterizedTest
-    @EnumSource(value = EstadoItem.class, names = {"EN_PREPARACION", "LISTO", "ENTREGADO"})
+    @EnumSource(value = EstadoItem.class, names = {"EN_PREPARACION", "LISTO"})
     void anular_adminComenzadoConMotivoRegistraMermaYConservaFechas(EstadoItem estado) {
         Datos datos = crearCuentaConPapas();
         llevarA(datos.item(), estado);
@@ -184,8 +184,7 @@ class AnulacionTest {
         return Stream.of(
                 Arguments.of(EstadoItem.EN_PREPARACION, "mozo", "{}"),
                 Arguments.of(EstadoItem.EN_PREPARACION, "mozo", "{\"motivo\": \"   \"}"),
-                Arguments.of(EstadoItem.LISTO, "admin", "{}"),
-                Arguments.of(EstadoItem.ENTREGADO, "admin", "{}"));
+                Arguments.of(EstadoItem.LISTO, "admin", "{}"));
     }
 
     @ParameterizedTest
@@ -219,11 +218,10 @@ class AnulacionTest {
         assertThat(fila(datos.item())).isEqualTo(antes);
     }
 
-    @ParameterizedTest
-    @EnumSource(value = EstadoItem.class, names = {"LISTO", "ENTREGADO"})
-    void anular_mozoListoOEntregadoDevuelve403(EstadoItem estado) {
+    @Test
+    void anular_mozoListoDevuelve403() {
         Datos datos = crearCuentaConPapas();
-        llevarA(datos.item(), estado);
+        llevarA(datos.item(), EstadoItem.LISTO);
         Map<String, Object> antes = fila(datos.item());
 
         ResponseEntity<String> respuesta = anular(datos.item(), token("mozo"), "{\"motivo\": \"cliente desiste\"}");
@@ -232,6 +230,27 @@ class AnulacionTest {
         assertThat(JsonPath.<String>read(respuesta.getBody(), "$.mensaje"))
                 .isEqualTo(GlobalExceptionHandler.MENSAJE_SIN_PERMISO);
         assertThat(fila(datos.item())).isEqualTo(antes);
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "admin | {\"motivo\": \"Reclamo del cliente\"}",
+            "admin | {}",
+            "mozo  | {}"})
+    void anular_entregadoDevuelve409RN20(String usuario, String body) {
+        Datos datos = crearCuentaConPapas();
+        llevarA(datos.item(), EstadoItem.ENTREGADO);
+        Map<String, Object> antes = fila(datos.item());
+
+        ResponseEntity<String> respuesta = anular(datos.item(), token(usuario), body);
+
+        assertThat(respuesta.getStatusCode().value()).isEqualTo(409);
+        assertThat(JsonPath.<String>read(respuesta.getBody(), "$.codigo")).isEqualTo("RN-20");
+        assertThat(JsonPath.<String>read(respuesta.getBody(), "$.mensaje"))
+                .isEqualTo("Un ítem entregado no se puede anular.");
+        assertThat(fila(datos.item())).isEqualTo(antes);
+        assertThat(antes.get("estado")).isEqualTo("ENTREGADO");
+        assertThat(antes.get("merma")).isEqualTo(false);
     }
 
     @Test

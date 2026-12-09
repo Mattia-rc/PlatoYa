@@ -168,10 +168,10 @@ class SeguimientoTest {
         prepararListo(datos.itemCocina());
         assertThat(post("/items/" + datos.itemCocina() + "/entregar", mozo, Map.of()).getStatusCode().value()).isEqualTo(200);
         assert409SinCodigo(post("/items/" + datos.itemCocina() + "/entregar", mozo, Map.of()));
-        jdbc.update("UPDATE items_comanda SET estado = 'ANULADO', fecha_anulacion = fecha_entrega + interval '1 second', anulado_por_id = "
-                + "(SELECT id FROM usuarios WHERE nombre_usuario = 'admin'), motivo_anulacion = 'Prueba', merma = true "
-                + "WHERE id = ?", datos.itemCocina());
-        assert409SinCodigo(post("/items/" + datos.itemCocina() + "/entregar", mozo, Map.of()));
+        Long gaseosa = jdbc.queryForObject("SELECT id FROM items_comanda WHERE comanda_id = ? AND id <> ?",
+                Long.class, datos.comanda(), datos.itemCocina());
+        assertThat(post("/items/" + gaseosa + "/anular", mozo, Map.of()).getStatusCode().value()).isEqualTo(200);
+        assert409SinCodigo(post("/items/" + gaseosa + "/entregar", mozo, Map.of()));
     }
 
     @Test

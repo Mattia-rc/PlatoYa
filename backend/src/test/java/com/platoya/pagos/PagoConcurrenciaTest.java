@@ -40,14 +40,14 @@ import com.platoya.pagos.CasoAnalisis.Caso;
  * anulación de un ítem y el envío de una comanda:
  * <ul>
  * <li>dos pagos: pasa igual, porque uq_pagos_cuenta rechaza el segundo; prueba que nunca hay dos pagos ni un 500;</li>
- * <li>anular un ítem: falla porque la anulación deja de esperar la cuenta;</li>
+ * <li>anular un ítem entregado: falla en los dos órdenes porque la anulación deja de esperar la cuenta;</li>
  * <li>enviar una comanda: falla en los dos órdenes, con un 201 sobre una cuenta pagada o un pago sobre una cuenta
  * reabierta;</li>
  * <li>entregar: no depende de ese bloqueo; falla si el pago bloquea ítems.</li>
  * </ul>
  * Sin el bloqueo solo en el pago, el auto-flush del UPDATE de la cuenta, que sale antes de leer los ítems, igual lo
- * deja esperando: anular un ítem pasa, y enviar una comanda falla solo con el envío primero, porque el pago valida
- * el estado sobre una lectura vieja.
+ * deja esperando: anular un ítem entregado pasa, y enviar una comanda falla solo con el envío primero, porque el
+ * pago valida el estado sobre una lectura vieja.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Testcontainers
@@ -107,7 +107,7 @@ class PagoConcurrenciaTest {
 
     @ParameterizedTest(name = "pago primero: {0}")
     @ValueSource(booleans = {true, false})
-    void pagar_simultaneoConAnularItem(boolean pagoPrimero) throws Exception {
+    void pagar_simultaneoConAnularItemEntregado(boolean pagoPrimero) throws Exception {
         Caso datos = caso.armar(EstadoItem.ANULADO, true);
         String admin = caso.token("admin");
 
@@ -115,27 +115,22 @@ class PagoConcurrenciaTest {
                 () -> caso.post("/items/" + datos.cerveza() + "/anular", admin,
                         "{\"motivo\": \"plato devuelto\"}"));
 
-        String cerveza = jdbc.queryForObject("SELECT estado FROM items_comanda WHERE id = ?", String.class,
-                datos.cerveza());
+        assertThat(r.pago().getStatusCode().value()).isEqualTo(201);
+        assertThat(r.otra().getStatusCode().value()).isEqualTo(409);
         if (pagoPrimero) {
-            assertThat(r.pago().getStatusCode().value()).isEqualTo(201);
-            assertThat(r.otra().getStatusCode().value()).isEqualTo(409);
             assertThat(r.otra().getBody()).doesNotContain("\"codigo\"");
             assertThat(JsonPath.<String>read(r.otra().getBody(), "$.mensaje"))
                     .isEqualTo("No se puede anular un ítem de una cuenta pagada.");
-            assertThat(cerveza).isEqualTo("ENTREGADO");
-            assertThat(jdbc.queryForObject("SELECT monto FROM pagos WHERE cuenta_id = ?", BigDecimal.class,
-                    datos.cuenta())).isEqualByComparingTo("65000");
         } else {
-            assertThat(r.otra().getStatusCode().value()).isEqualTo(200);
-            assertThat(r.pago().getStatusCode().value()).isEqualTo(409);
-            assertThat(JsonPath.<String>read(r.pago().getBody(), "$.codigo")).isEqualTo("RN-26");
-            assertThat(JsonPath.<String>read(r.pago().getBody(), "$.mensaje")).isEqualTo(
-                    "El monto no coincide con el total actual de la cuenta. Revisá el total y volvé a confirmar.");
-            assertThat(cerveza).isEqualTo("ANULADO");
-            assertThat(caso.estadoCuenta(datos.cuenta())).isEqualTo("CUENTA_PEDIDA");
-            assertThat(caso.pagos(datos.cuenta())).isZero();
+            assertThat(JsonPath.<String>read(r.otra().getBody(), "$.codigo")).isEqualTo("RN-20");
+            assertThat(JsonPath.<String>read(r.otra().getBody(), "$.mensaje"))
+                    .isEqualTo("Un ítem entregado no se puede anular.");
         }
+        assertThat(jdbc.queryForObject("SELECT estado FROM items_comanda WHERE id = ?", String.class,
+                datos.cerveza())).isEqualTo("ENTREGADO");
+        assertThat(caso.estadoCuenta(datos.cuenta())).isEqualTo("PAGADA");
+        assertThat(jdbc.queryForObject("SELECT monto FROM pagos WHERE cuenta_id = ?", BigDecimal.class,
+                datos.cuenta())).isEqualByComparingTo("65000");
         assertPagoCoincideConItems(datos.cuenta());
     }
 

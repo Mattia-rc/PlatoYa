@@ -9,6 +9,8 @@ import java.time.OffsetDateTime;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import com.platoya.catalogo.Categoria;
 import com.platoya.catalogo.Destino;
@@ -95,7 +97,7 @@ class ItemComandaTest {
     }
 
     @ParameterizedTest
-    @EnumSource(value = EstadoItem.class, names = {"EN_PREPARACION", "LISTO", "ENTREGADO"})
+    @EnumSource(value = EstadoItem.class, names = {"EN_PREPARACION", "LISTO"})
     void anular_comenzadoConMotivoEnBlancoLanzaRN17YNoCambia(EstadoItem estado) {
         ItemComanda item = itemEn(estado);
 
@@ -107,7 +109,7 @@ class ItemComandaTest {
     }
 
     @ParameterizedTest
-    @EnumSource(value = EstadoItem.class, names = {"EN_PREPARACION", "LISTO", "ENTREGADO"})
+    @EnumSource(value = EstadoItem.class, names = {"EN_PREPARACION", "LISTO"})
     void anular_comenzadoSinMotivoLanzaRN17YNoCambia(EstadoItem estado) {
         ItemComanda item = itemEn(estado);
 
@@ -122,7 +124,7 @@ class ItemComandaTest {
     }
 
     @ParameterizedTest
-    @EnumSource(value = EstadoItem.class, names = {"EN_PREPARACION", "LISTO", "ENTREGADO"})
+    @EnumSource(value = EstadoItem.class, names = {"EN_PREPARACION", "LISTO"})
     void anular_comenzadoConMotivoRegistraMermaYConservaFechas(EstadoItem estado) {
         ItemComanda item = itemEn(estado);
         OffsetDateTime listo = item.getFechaListo();
@@ -136,6 +138,24 @@ class ItemComandaTest {
         assertThat(item.getFechaPreparacion()).isEqualTo(PREPARACION);
         assertThat(item.getFechaListo()).isEqualTo(listo);
         assertThat(item.getFechaEntrega()).isEqualTo(entrega);
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = "reclamo del cliente")
+    void anular_entregadoLanzaRN20YNoCambia(String motivo) {
+        ItemComanda item = itemEn(EstadoItem.ENTREGADO);
+        Usuario admin = new Usuario("Administrador", "admin", "hash", Rol.ADMIN);
+
+        assertThatThrownBy(() -> item.anular(admin, motivo, ANULACION))
+                .isInstanceOf(NegocioException.class)
+                .hasMessage("Un ítem entregado no se puede anular.")
+                .extracting("codigo").isEqualTo("RN-20");
+        assertThat(item.getEstado()).isEqualTo(EstadoItem.ENTREGADO);
+        assertThat(item.getFechaAnulacion()).isNull();
+        assertThat(item.getAnuladoPor()).isNull();
+        assertThat(item.getMotivoAnulacion()).isNull();
+        assertThat(item.isMerma()).isFalse();
     }
 
     @Test

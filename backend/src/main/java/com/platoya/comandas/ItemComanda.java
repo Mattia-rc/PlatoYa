@@ -138,6 +138,9 @@ public class ItemComanda {
         if (estado == EstadoItem.ANULADO) {
             throw new NegocioException(null, "El ítem ya está anulado.");
         }
+        if (estado == EstadoItem.ENTREGADO) {
+            throw new NegocioException("RN-20", "Un ítem entregado no se puede anular.");
+        }
         // Se normaliza también acá y no solo en el DTO: un motivo en blanco violaría ck_items_motivo.
         String motivoNormalizado = motivo == null || motivo.isBlank() ? null : motivo.strip();
         boolean comenzado = fechaPreparacion != null;

@@ -24,7 +24,7 @@ import com.platoya.usuarios.UsuarioRepository;
 public class SeguimientoService {
 
     private static final String ITEM_INEXISTENTE = "El ítem no existe.";
-    private static final EnumSet<EstadoItem> ESTADOS_SOLO_ADMIN = EnumSet.of(EstadoItem.LISTO, EstadoItem.ENTREGADO);
+    private static final EnumSet<EstadoItem> ESTADOS_SOLO_ADMIN = EnumSet.of(EstadoItem.LISTO);
 
     private final ItemComandaRepository items;
     private final CuentaRepository cuentas;
@@ -64,7 +64,7 @@ public class SeguimientoService {
         ItemComanda item = items.findByIdParaActualizar(itemId)
                 .orElseThrow(() -> new RecursoNoEncontradoException(ITEM_INEXISTENTE));
         if (Rol.MOZO.name().equals(rol) && ESTADOS_SOLO_ADMIN.contains(item.getEstado())) {
-            throw new AccessDeniedException("Solo un administrador puede anular un ítem listo o entregado.");
+            throw new AccessDeniedException("Solo un administrador puede anular un ítem listo.");
         }
         if (cuenta.getEstado() == EstadoCuenta.PAGADA) {
             throw new NegocioException(null, "No se puede anular un ítem de una cuenta pagada.");
