@@ -116,6 +116,44 @@ class SeguimientoTest {
         assertThat(respuesta.getStatusCode().value()).isEqualTo(200);
         assertThat(JsonPath.<String>read(respuesta.getBody(), "$.estado")).isEqualTo("ENTREGADO");
         assertThat(JsonPath.<String>read(respuesta.getBody(), "$.fechaEntrega")).isNotBlank();
+        assertThat(JsonPath.<String>read(respuesta.getBody(), "$.entregadoPorNombre")).isEqualTo("Martín Mozo");
+        assertThat(jdbc.queryForObject("SELECT entregado_por_id FROM items_comanda WHERE id = ?", Long.class,
+                datos.itemCocina())).isEqualTo(jdbc.queryForObject(
+                        "SELECT id FROM usuarios WHERE nombre_usuario = 'mozo'", Long.class));
+    }
+
+    @Test
+    void listar_devuelveLosResponsablesDeCadaTransicion() {
+        Long cuenta = abrirCuenta();
+        Long hamburguesa = jdbc.queryForObject("SELECT id FROM productos WHERE nombre = 'Hamburguesa completa'", Long.class);
+        Long cerveza = jdbc.queryForObject("SELECT id FROM productos WHERE nombre = 'Cerveza (pinta)'", Long.class);
+        String mozo = token("mozo");
+        ResponseEntity<String> comanda = post("/cuentas/" + cuenta + "/comandas", mozo,
+                Map.of("items", List.of(Map.of("productoId", hamburguesa, "cantidad", 1),
+                        Map.of("productoId", cerveza, "cantidad", 1))));
+        Long itemHamburguesa = JsonPath.<Number>read(comanda.getBody(), "$.items[0].id").longValue();
+        Long itemCerveza = JsonPath.<Number>read(comanda.getBody(), "$.items[1].id").longValue();
+        String cocina = token("cocina");
+        String barra = token("barra");
+        for (String estado : List.of("EN_PREPARACION", "LISTO")) {
+            assertThat(patch(itemHamburguesa, cocina, estado).getStatusCode().value()).isEqualTo(200);
+            assertThat(patch(itemCerveza, barra, estado).getStatusCode().value()).isEqualTo(200);
+        }
+        assertThat(post("/items/" + itemCerveza + "/entregar", mozo, Map.of()).getStatusCode().value())
+                .isEqualTo(200);
+
+        ResponseEntity<String> respuesta = get("/cuentas/" + cuenta + "/items", token("admin"));
+
+        assertThat(respuesta.getStatusCode().value()).isEqualTo(200);
+        assertThat(JsonPath.<String>read(respuesta.getBody(), "$[0].nombreProducto")).isEqualTo("Hamburguesa completa");
+        assertThat(JsonPath.<String>read(respuesta.getBody(), "$[0].preparadoPorNombre")).isEqualTo("Carla Cocina");
+        assertThat(JsonPath.<String>read(respuesta.getBody(), "$[0].listoPorNombre")).isEqualTo("Carla Cocina");
+        assertThat(JsonPath.<Object>read(respuesta.getBody(), "$[0].entregadoPorNombre")).isNull();
+        assertThat(JsonPath.<String>read(respuesta.getBody(), "$[1].nombreProducto")).isEqualTo("Cerveza (pinta)");
+        assertThat(JsonPath.<String>read(respuesta.getBody(), "$[1].preparadoPorNombre")).isEqualTo("Bruno Barra");
+        assertThat(JsonPath.<String>read(respuesta.getBody(), "$[1].listoPorNombre")).isEqualTo("Bruno Barra");
+        assertThat(JsonPath.<String>read(respuesta.getBody(), "$[1].entregadoPorNombre")).isEqualTo("Martín Mozo");
+        assertThat(JsonPath.<Object>read(respuesta.getBody(), "$[1].anuladoPorNombre")).isNull();
     }
 
     @Test
@@ -229,6 +267,10 @@ class SeguimientoTest {
         jdbc.update("UPDATE items_comanda SET estado = 'LISTO', fecha_preparacion = now() - interval '5 minutes', "
                 + "preparado_por_id = " + COCINA + ", fecha_listo = now(), listo_por_id = " + COCINA
                 + " WHERE id = ?", itemId);
+    }
+
+    private ResponseEntity<String> patch(Long itemId, String token, String estado) {
+        return exchange("/preparacion/items/" + itemId + "/estado", HttpMethod.PATCH, token, Map.of("estado", estado));
     }
 
     private void assert409SinCodigo(ResponseEntity<String> respuesta) {

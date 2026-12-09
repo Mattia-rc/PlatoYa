@@ -28,6 +28,38 @@ class ItemComandaTest {
     private final Usuario cocina = new Usuario("Cocina de prueba", "cocina", "hash", Rol.COCINA);
 
     @Test
+    void transiciones_guardanResponsableYFecha() {
+        Usuario barra = new Usuario("Barra de prueba", "barra", "hash", Rol.BARRA);
+        ItemComanda item = itemEn(EstadoItem.PENDIENTE);
+
+        item.iniciarPreparacion(cocina, PREPARACION);
+        item.marcarListo(barra, LISTO);
+        item.entregar(mozo, ENTREGA);
+
+        assertThat(item.getEstado()).isEqualTo(EstadoItem.ENTREGADO);
+        assertThat(item.getFechaPreparacion()).isEqualTo(PREPARACION);
+        assertThat(item.getPreparadoPor()).isSameAs(cocina);
+        assertThat(item.getFechaListo()).isEqualTo(LISTO);
+        assertThat(item.getListoPor()).isSameAs(barra);
+        assertThat(item.getFechaEntrega()).isEqualTo(ENTREGA);
+        assertThat(item.getEntregadoPor()).isSameAs(mozo);
+    }
+
+    @Test
+    void anular_conservaResponsablesPrevios() {
+        ItemComanda item = itemEn(EstadoItem.LISTO);
+        Usuario admin = new Usuario("Administrador", "admin", "hash", Rol.ADMIN);
+
+        item.anular(admin, "se quemó al emplatar", ANULACION);
+
+        assertThat(item.getEstado()).isEqualTo(EstadoItem.ANULADO);
+        assertThat(item.getPreparadoPor()).isSameAs(cocina);
+        assertThat(item.getListoPor()).isSameAs(cocina);
+        assertThat(item.getEntregadoPor()).isNull();
+        assertThat(item.getAnuladoPor()).isSameAs(admin);
+    }
+
+    @Test
     void anular_pendienteSinMotivoQuedaAnuladoSinMerma() {
         ItemComanda item = itemEn(EstadoItem.PENDIENTE);
 

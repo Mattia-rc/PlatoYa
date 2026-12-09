@@ -76,6 +76,9 @@ class PreparacionTest {
         assertThat(listo.getStatusCode().value()).isEqualTo(200);
         assertThat(JsonPath.<String>read(listo.getBody(), "$.estado")).isEqualTo("LISTO");
         assertThat(JsonPath.<String>read(listo.getBody(), "$.fechaListo")).isNotBlank();
+        Map<String, Object> fila = responsables(datos.itemCocina());
+        assertThat(fila.get("preparado_por_id")).isEqualTo(idUsuario("cocina"));
+        assertThat(fila.get("listo_por_id")).isEqualTo(idUsuario("cocina"));
     }
 
     @Test
@@ -88,6 +91,9 @@ class PreparacionTest {
 
         assertThat(listo.getStatusCode().value()).isEqualTo(200);
         assertThat(JsonPath.<String>read(listo.getBody(), "$.estado")).isEqualTo("LISTO");
+        Map<String, Object> fila = responsables(datos.itemBarra());
+        assertThat(fila.get("preparado_por_id")).isEqualTo(idUsuario("barra"));
+        assertThat(fila.get("listo_por_id")).isEqualTo(idUsuario("barra"));
     }
 
     @Test
@@ -236,6 +242,14 @@ class PreparacionTest {
                 + "listo_por_id = " + COCINA + ", "
                 + "fecha_entrega = TIMESTAMPTZ '2026-12-04 12:20:00-03', entregado_por_id = " + MOZO
                 + " WHERE id = ?", minutos, itemId);
+    }
+
+    private Map<String, Object> responsables(Long itemId) {
+        return jdbc.queryForMap("SELECT preparado_por_id, listo_por_id FROM items_comanda WHERE id = ?", itemId);
+    }
+
+    private Long idUsuario(String usuario) {
+        return jdbc.queryForObject("SELECT id FROM usuarios WHERE nombre_usuario = ?", Long.class, usuario);
     }
 
     private ResponseEntity<String> patch(Long id, String token, String estado) {

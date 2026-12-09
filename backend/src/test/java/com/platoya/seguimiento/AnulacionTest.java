@@ -290,6 +290,23 @@ class AnulacionTest {
     }
 
     @Test
+    void anular_conservaLosResponsablesPrevios() {
+        Datos datos = crearCuentaConPapas();
+        assertThat(exchange("/preparacion/items/" + datos.item() + "/estado", HttpMethod.PATCH, token("cocina"),
+                Map.of("estado", "EN_PREPARACION")).getStatusCode().value()).isEqualTo(200);
+
+        ResponseEntity<String> respuesta = anular(datos.item(), token("mozo"),
+                "{\"motivo\": \"El cliente cambió el pedido\"}");
+
+        assertThat(respuesta.getStatusCode().value()).isEqualTo(200);
+        assertThat(JsonPath.<String>read(respuesta.getBody(), "$.estado")).isEqualTo("ANULADO");
+        assertThat(JsonPath.<Boolean>read(respuesta.getBody(), "$.merma")).isTrue();
+        assertThat(JsonPath.<String>read(respuesta.getBody(), "$.preparadoPorNombre")).isEqualTo("Carla Cocina");
+        assertThat(JsonPath.<String>read(respuesta.getBody(), "$.anuladoPorNombre")).isEqualTo("Martín Mozo");
+        assertThat(fila(datos.item()).get("preparado_por_id")).isEqualTo(idUsuario("cocina"));
+    }
+
+    @Test
     void listar_muestraTrazabilidadDeLaAnulacion() {
         Datos datos = crearCuentaConPapas();
         llevarA(datos.item(), EstadoItem.EN_PREPARACION);
@@ -326,8 +343,9 @@ class AnulacionTest {
     }
 
     private Map<String, Object> fila(Long item) {
-        return jdbc.queryForMap("SELECT estado, fecha_preparacion, fecha_listo, fecha_entrega, fecha_anulacion, "
-                + "anulado_por_id, motivo_anulacion, merma FROM items_comanda WHERE id = ?", item);
+        return jdbc.queryForMap("SELECT estado, fecha_preparacion, preparado_por_id, fecha_listo, listo_por_id, "
+                + "fecha_entrega, entregado_por_id, fecha_anulacion, anulado_por_id, motivo_anulacion, merma "
+                + "FROM items_comanda WHERE id = ?", item);
     }
 
     private static OffsetDateTime instante(Object valor) {
