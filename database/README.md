@@ -2,8 +2,7 @@
 
 ## Estado
 
-Diseño relacional para PostgreSQL, pendiente de revisión y aprobación
-del tutor. No representa una base desplegada.
+Diseño relacional implementado en PostgreSQL 16 mediante las migraciones Flyway del backend.
 
 ## Archivos
 
@@ -28,8 +27,8 @@ del tutor. No representa una base desplegada.
 El archivo esquema.sql contiene DDL para crear la estructura
 en una base de datos vacía.
 
-No incluye datos reales, credenciales, lógica de aplicación
-ni operaciones de cobro implementadas.
+No incluye datos reales ni credenciales de producción. Los datos locales se cargan desde la
+migración `V2__datos_prueba.sql`; la lógica y las operaciones de cobro están en el backend.
 
 El script no está diseñado para ejecutarse repetidamente sobre
 un esquema ya creado: no elimina ni reemplaza tablas existentes.
@@ -46,19 +45,17 @@ El diseño incluye:
 - Bajas lógicas y conservación de referencias históricas.
 
 Las reglas que involucran varias tablas, permisos o transiciones
-se validarán transaccionalmente en el backend, como se detalla
+se validan transaccionalmente en el backend, como se detalla
 en el modelo de datos.
 
-## Evolución prevista
+## Evolución
 
-Después de la aprobación, el esquema inicial se incorporará
-a las migraciones Flyway del backend.
+El esquema inicial está incorporado como `V1__esquema_inicial.sql` en las migraciones Flyway.
 
 Los cambios posteriores se registrarán en nuevas migraciones
 versionadas.
 
 ## Validación
 
-La ejecución técnica del script y la aprobación del diseño
-deben registrarse cuando se realicen.
-No se consideran completadas por la sola inclusión de estos archivos.
+La estructura se valida automáticamente contra PostgreSQL 16 mediante `MigracionesTest` y los
+tests de integración del backend.

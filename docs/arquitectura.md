@@ -1,15 +1,15 @@
 # Arquitectura del proyecto — PlatoYa
 
 **Entrega:** Segunda entrega — Diseño y módulos  
-**Estado:** Diseño propuesto, pendiente de aprobación del tutor.
+**Estado:** Arquitectura implementada en el MVP.
 
 ## 1. Arquitectura elegida
 
-PlatoYa utilizará una arquitectura cliente-servidor, con una aplicación
+PlatoYa utiliza una arquitectura cliente-servidor, con una aplicación
 web Angular y una API REST desarrollada con Java y Spring Boot.
 
-El backend será un monolito organizado en capas.
-La información se almacenará en una base de datos relacional PostgreSQL.
+El backend es un monolito organizado en capas.
+La información se almacena en una base de datos relacional PostgreSQL.
 
 Los módulos funcionales compartirán el mismo backend y la misma base
 de datos. No se utilizarán microservicios.

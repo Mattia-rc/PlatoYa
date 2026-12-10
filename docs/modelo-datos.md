@@ -2,7 +2,7 @@
 
 **Entrega:** Segunda entrega — Diseño y módulos  
 **Motor seleccionado:** PostgreSQL  
-**Estado:** Propuesta de diseño pendiente de aprobación del tutor.
+**Estado:** Modelo implementado mediante Flyway y validado con PostgreSQL 16.
 
 ## 1. Alcance
 

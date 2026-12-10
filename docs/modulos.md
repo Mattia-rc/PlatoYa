@@ -1,7 +1,7 @@
 # Módulos funcionales — PlatoYa
 
 **Entrega:** Segunda entrega — Diseño y módulos  
-**Estado:** Alcance propuesto, pendiente de aprobación del tutor.
+**Estado:** Módulos M01 a M10 implementados; M11 a M13 permanecen como mejoras P2.
 
 ## 1. Objetivo
 
@@ -12,8 +12,8 @@ El circuito prioritario es:
 
 Mesa → Comanda → Cocina/Barra → Estado → Entrega → Cuenta → Cierre.
 
-Los módulos describen funcionalidades previstas.
-Su inclusión en este documento no significa que estén implementadas.
+Los módulos M01 a M10 describen el alcance implementado del MVP. Los módulos M11 a M13 son
+funcionalidades deseables y no forman parte del cierre actual.
 
 ## 2. Prioridades
 

@@ -2,17 +2,21 @@
 
 > **Sistema Web de Gestión de Mesas y Comandas Digitales para Bares con Cocina**  
 > **Carrera:** Tecnicatura Universitaria en Programación a Distancia — UTN  
-> **Entrega:** 2.ª — Diseño y módulos
+> **Estado:** MVP implementado — módulos M01 a M10
 > **Grupo:** 162  
 > **Integrantes:** Bagni, Mattia | Petrei, Maximiliano  
 > **Tutor asignado:** Londero, Oscar
 
 ---
 
-## Documentación de la segunda entrega
+## Estado del proyecto
 
-Esta instancia presenta el análisis y diseño de PlatoYa.
-No incluye implementación de frontend, backend ni lógica de negocio.
+PlatoYa cuenta con un MVP funcional de punta a punta. Incluye autenticación por roles, ABM de
+usuarios, mesas y catálogo, apertura y atención de mesas, comandas, preparación en cocina y barra,
+seguimiento, entrega, anulaciones, consulta de la cuenta y registro del pago.
+
+El análisis y diseño original se conserva a partir de la sección 1. La implementación actual está
+organizada en Angular 20, Spring Boot 3.5 y PostgreSQL 16.
 
 | Documento | Contenido |
 |---|---|
@@ -20,12 +24,82 @@ No incluye implementación de frontend, backend ni lógica de negocio.
 | [Esquema SQL](database/esquema.sql) | Definición de la estructura de PostgreSQL mediante DDL. |
 | [Módulos funcionales](docs/modulos.md) | Descripción, prioridades y alcance de los módulos. |
 | [Arquitectura](docs/arquitectura.md) | Componentes, tecnologías y organización por capas. |
-| [Frontend](frontend/README.md) | Organización prevista de la aplicación web. |
-| [Backend](backend/README.md) | Organización prevista de la API. |
+| [Validación del MVP](docs/validacion-mvp.md) | Tests, Docker, recorrido de punta a punta y registro de uso de IA. |
+| [Frontend](frontend/README.md) | Aplicación Angular, pantallas, rutas, mocks y comandos. |
+| [Backend](backend/README.md) | API Spring Boot, configuración, módulos y pruebas. |
 | [Base de datos](database/README.md) | Alcance del esquema y evolución prevista. |
 
-**Estado:** documentación preparada para revisión; pendiente de aprobación
-del tutor y del comité.
+## Inicio rápido
+
+### Requisitos
+
+- Docker Engine o Docker Desktop con Docker Compose.
+- Puertos 4200, 8080 y 5432 disponibles, o valores alternativos en `.env`.
+
+### Entorno completo
+
+Desde la raíz del repositorio:
+
+```bash
+cp .env.example .env
+docker compose up --build
+```
+
+La aplicación queda disponible en <http://localhost:4200>. El frontend servido por nginx envía las
+peticiones `/api` al backend, y el backend utiliza PostgreSQL dentro de la red de Docker.
+
+Para detener el entorno:
+
+```bash
+docker compose down
+```
+
+Para detenerlo y borrar los datos locales:
+
+```bash
+docker compose down -v
+```
+
+### Usuarios de desarrollo
+
+| Usuario | Contraseña | Rol | Pantalla principal |
+|---|---|---|---|
+| `admin` | `1234` | ADMIN | Mesas, usuarios, administración de mesas, catálogo y cobro |
+| `mozo` | `1234` | MOZO | Mesas, comandas, seguimiento, entrega y consulta de cuenta |
+| `cocina` | `1234` | COCINA | Preparación de ítems de cocina |
+| `barra` | `1234` | BARRA | Preparación de ítems de barra |
+
+Estas credenciales pertenecen únicamente al entorno local y son cargadas por Flyway.
+
+## Recorrido del MVP
+
+1. Ingresar como `mozo`, abrir una mesa libre y cargar una comanda.
+2. Ingresar como `cocina` o `barra` según el destino y pasar cada ítem por
+   `PENDIENTE → EN_PREPARACION → LISTO`.
+3. Volver a ingresar como `mozo`, abrir **Ver pedido** y marcar los ítems listos como `ENTREGADO`.
+4. Desde la mesa, solicitar la cuenta.
+5. Ingresar como `admin`, abrir **Ver cuenta** y registrar el pago completo.
+6. La cuenta queda `PAGADA` y la mesa continúa `OCUPADA`; liberarla manualmente desde el panel.
+
+Las anulaciones respetan el estado del ítem: el mozo opera sobre pendientes o en preparación y el
+administrador sobre ítems listos o entregados. Los consumos anulados permanecen en el historial y
+no se incluyen en el total.
+
+## Validación
+
+```bash
+cd backend
+mvn test
+```
+
+```bash
+cd frontend
+npm ci
+npm test -- --watch=false
+npm run build
+```
+
+Los tests del backend usan PostgreSQL 16 mediante Testcontainers. Docker debe estar disponible.
 
 El relevamiento con un establecimiento o usuario real continúa pendiente.
 El caso de El Galeón se conserva como escenario hipotético y no como
@@ -368,26 +442,30 @@ Surgieron al analizar la revisión de la propuesta. **No forman parte del MVP**,
 
 ---
 
-## 📁 10. Estructura del repositorio — Segunda entrega
+## 📁 10. Estructura del repositorio
 
 ```text
 PlatoYa/
 ├── README.md
 ├── frontend/
+│   ├── src/
+│   ├── Dockerfile
 │   └── README.md
 ├── backend/
+│   ├── src/
+│   ├── Dockerfile
 │   └── README.md
 ├── database/
 │   ├── README.md
 │   └── esquema.sql
-└── docs/
-    ├── modelo-datos.md
-    ├── modulos.md
-    └── arquitectura.md
+├── docs/
+│   ├── modelo-datos.md
+│   ├── modulos.md
+│   └── arquitectura.md
+├── docker-compose.yml
+└── .env.example
 ```
 
-En esta entrega, frontend y backend contienen únicamente documentación
-de su organización prevista.
-
-El esquema SQL es un entregable de diseño. La aplicación y la
-configuración de ejecución se incorporarán después de la aprobación.
+`frontend/` contiene la aplicación Angular y `backend/` la API Spring Boot. El esquema de
+`database/esquema.sql` se aplica mediante Flyway desde el backend. `docker-compose.yml` integra
+PostgreSQL, backend y frontend para el entorno local.
