@@ -79,6 +79,12 @@ npm test -- --watch=false
 npm run build
 ```
 
+En entornos sin interfaz gráfica se usa:
+
+```bash
+npm test -- --watch=false --browsers=ChromeHeadless
+```
+
 El resultado del build se genera en `dist/frontend`.
 
 ## Rutas principales

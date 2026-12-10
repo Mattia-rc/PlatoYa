@@ -3,6 +3,10 @@
 **Entrega:** Segunda entrega — Diseño y módulos  
 **Estado:** Arquitectura implementada en el MVP.
 
+- **Implementado:** cliente Angular, API REST Spring Boot, PostgreSQL, JWT, Flyway, nginx y Docker Compose.
+- **Pendiente:** publicación del tag `v1.0.0-mvp` después de la revisión de cierre.
+- **Fuera de alcance:** despliegue productivo, microservicios y servicios administrados en la nube.
+
 ## 1. Arquitectura elegida
 
 PlatoYa utiliza una arquitectura cliente-servidor, con una aplicación

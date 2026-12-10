@@ -6,10 +6,14 @@ Diseño relacional implementado en PostgreSQL 16 mediante las migraciones Flyway
 
 ## Archivos
 
-- [esquema.sql](esquema.sql): definición de tablas, claves, restricciones
-  e índices.
+- [esquema.sql](esquema.sql): diseño histórico presentado en la segunda entrega. No es la fuente
+  vigente para construir la base.
 - [Modelo de datos y diagrama entidad-relación](../docs/modelo-datos.md):
   explicación del diseño, campos, tipos y relaciones.
+
+El esquema ejecutable vigente lo define la secuencia de migraciones en
+`backend/src/main/resources/db/migration`. Flyway aplica V1, V2, V3 y las versiones futuras en
+orden; una migración ya aplicada no se modifica.
 
 ## Entidades
 

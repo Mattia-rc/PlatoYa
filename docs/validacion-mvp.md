@@ -2,21 +2,21 @@
 
 ## Ejecución
 
-- **Fecha:** 9 de diciembre de 2026.
-- **Base validada:** `main` en `e917e5d` más los cambios documentales de PYA-014.
+- **Fecha:** 10 de diciembre de 2026.
+- **Base validada:** `main` después del merge de PYA-015 (`c239d0a`) más los cambios documentales de PYA-014.
 - **Entorno:** Linux, Docker Compose y PostgreSQL 16.
 
 ## Resultados automáticos
 
 | Validación | Resultado |
 |---|---|
-| `cd backend && mvn test` | 245 tests, 0 fallos y 0 errores |
-| `cd frontend && npm test -- --watch=false` | 34 tests aprobados |
+| `cd backend && mvn test` | 250 tests, 0 fallos y 0 errores |
+| `cd frontend && npm test -- --watch=false --browsers=ChromeHeadless` | 36 tests aprobados |
 | `cd frontend && npm run build` | Build de producción correcto |
 | `cd frontend && npm audit --omit=dev --audit-level=high` | 0 vulnerabilidades en dependencias de producción |
 | `docker compose up -d --build` | Imágenes de backend y frontend construidas correctamente |
 
-El build de Angular informa que el bundle inicial supera su presupuesto por 26,91 kB. Es una
+El build de Angular informa que el bundle inicial supera su presupuesto por 27,50 kB. Es una
 advertencia no bloqueante: la compilación finaliza correctamente. Durante `npm ci` también aparecen
 avisos de dependencias de desarrollo; el audit limitado a producción no reporta vulnerabilidades.
 
@@ -28,6 +28,8 @@ La validación se realizó sin detenerlos, publicando temporalmente frontend en 
 
 Comprobaciones realizadas:
 
+- El entorno anterior se eliminó con `docker compose down -v` para validar desde una base vacía.
+- Flyway aplicó correctamente las migraciones V1, V2 y V3.
 - PostgreSQL quedó `healthy`.
 - El frontend respondió 200 desde nginx.
 - `POST /api/auth/login` a través del proxy nginx respondió 200 y entregó un JWT.
@@ -51,7 +53,11 @@ Se ejecutó el circuito mediante la API real servida por Docker:
 La prueba creó sus propios registros y los eliminó al terminar. Se confirmó que la cuenta de prueba
 ya no existía y que la mesa utilizada había vuelto a `LIBRE`.
 
-## Registro de asistencia con IA
+## Bitácora y registro de asistencia con IA
+
+La bitácora personal y el registro institucional de IA son archivos externos de cada integrante y
+no se versionan ni se revisan en este pull request. Mattia y Maxi deben actualizar sus propios
+registros con la participación realizada en el cierre.
 
 Para PYA-014 se utilizó asistencia de IA con los siguientes fines:
 

@@ -18,6 +18,12 @@ seguimiento, entrega, anulaciones, consulta de la cuenta y registro del pago.
 El análisis y diseño original se conserva a partir de la sección 1. La implementación actual está
 organizada en Angular 20, Spring Boot 3.5 y PostgreSQL 16.
 
+### Versión
+
+- `v0.1-prueba-vertical`: validación inicial de la arquitectura.
+- `v1.0.0-mvp`: versión de cierre planificada. Mattia creará el tag anotado después del merge de
+  PYA-014 y la aprobación de Maxi; hasta ese momento no representa una versión publicada.
+
 | Documento | Contenido |
 |---|---|
 | [Modelo de datos](docs/modelo-datos.md) | Diagrama entidad-relación, tablas, campos, tipos, claves, relaciones e índices. |
@@ -62,7 +68,7 @@ docker compose down -v
 
 ### Usuarios de desarrollo
 
-| Usuario | Contraseña | Rol | Pantalla principal |
+| Usuario | Contraseña (solo desarrollo) | Rol | Pantalla principal |
 |---|---|---|---|
 | `admin` | `1234` | ADMIN | Mesas, usuarios, administración de mesas, catálogo y cobro |
 | `mozo` | `1234` | MOZO | Mesas, comandas, seguimiento, entrega y consulta de cuenta |
@@ -82,8 +88,9 @@ Estas credenciales pertenecen únicamente al entorno local y son cargadas por Fl
 6. La cuenta queda `PAGADA` y la mesa continúa `OCUPADA`; liberarla manualmente desde el panel.
 
 Las anulaciones respetan el estado del ítem: el mozo opera sobre pendientes o en preparación y el
-administrador sobre ítems listos o entregados. Los consumos anulados permanecen en el historial y
-no se incluyen en el total.
+administrador puede anular ítems listos. Un ítem entregado ya no puede anularse; una cuenta con
+consumos entregados se resuelve mediante el pago. Los consumos anulados permanecen en el historial
+y no se incluyen en el total.
 
 ## Validación
 
@@ -95,11 +102,19 @@ mvn test
 ```bash
 cd frontend
 npm ci
-npm test -- --watch=false
+npm test -- --watch=false --browsers=ChromeHeadless
 npm run build
 ```
 
 Los tests del backend usan PostgreSQL 16 mediante Testcontainers. Docker debe estar disponible.
+
+## Decisiones del prototipo y evolución
+
+No se realizó todavía una entrevista con un establecimiento real. Por lo tanto, las cantidades por
+línea, las políticas de anulación, el registro de merma y el cierre de la cuenta son decisiones del
+prototipo implementado, no reglas comprobadas del negocio. El modelo conserva trazabilidad para
+evaluarlas posteriormente. Las correcciones que surjan del relevamiento se tratarán como evolución
+futura y no cambian retroactivamente el alcance de `v1.0.0-mvp`.
 
 El relevamiento con un establecimiento o usuario real continúa pendiente.
 El caso de El Galeón se conserva como escenario hipotético y no como

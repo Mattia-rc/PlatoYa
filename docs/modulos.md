@@ -3,6 +3,10 @@
 **Entrega:** Segunda entrega — Diseño y módulos  
 **Estado:** Módulos M01 a M10 implementados; M11 a M13 permanecen como mejoras P2.
 
+- **Implementado:** M01 a M10 y los ajustes de trazabilidad de PYA-015.
+- **Pendiente:** cierre documental, revisión y tag `v1.0.0-mvp`.
+- **Fuera del MVP:** M11 Reportes, M12 WebSocket y M13 Reservas.
+
 ## 1. Objetivo
 
 Organizar los módulos funcionales de PlatoYa para un bar con cocina

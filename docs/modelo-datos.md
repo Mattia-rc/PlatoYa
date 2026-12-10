@@ -4,6 +4,13 @@
 **Motor seleccionado:** PostgreSQL  
 **Estado:** Modelo implementado mediante Flyway y validado con PostgreSQL 16.
 
+- **Implementado:** entidades del MVP, restricciones, trazabilidad de estados y migraciones V1 a V3.
+- **Pendiente:** contrastar las decisiones del prototipo con un establecimiento real.
+- **Fuera de alcance:** stock, pagos parciales, división de cuenta y facturación fiscal.
+
+`database/esquema.sql` conserva el diseño histórico de la segunda entrega. El esquema vigente y
+ejecutable lo define la secuencia de migraciones Flyway del backend.
+
 ## 1. Alcance
 
 El modelo representa un bar con cocina y atención por mozo.
