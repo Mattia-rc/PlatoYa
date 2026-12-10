@@ -39,6 +39,7 @@ export class ApiService {
   private readonly mockNumeroComanda = new Map<number, number>();
   private readonly mockFechasEntrega = new Map<number, string>();
   private readonly mockAnulaciones = new Map<number, Pick<ItemSeguimiento, 'fechaAnulacion' | 'anuladoPorNombre' | 'motivoAnulacion' | 'merma'>>();
+  private readonly mockResponsables = new Map<number, Pick<ItemSeguimiento, 'preparadoPorNombre' | 'listoPorNombre' | 'entregadoPorNombre'>>();
   private readonly mockCuentaPorItem = new Map<number, number>([[1, 101], [2, 102], [3, 103], [4, 101], [5, 102]]);
   // mockMesas solo guarda las cuentas activas: las pagadas se consultan desde acá.
   private readonly mockCuentasPagadas = new Map<number, CuentaPagadaMock>();
@@ -253,6 +254,7 @@ export class ApiService {
         fechaListo: estado === 'LISTO' ? fecha : item.fechaListo,
       };
       this.mockItems = this.mockItems.map((actual) => actual.id === itemId ? actualizado : actual);
+      this.registrarResponsableMock(itemId, estado === 'EN_PREPARACION' ? 'preparadoPorNombre' : 'listoPorNombre');
       return of(structuredClone(actualizado)).pipe(delay(this.mockDelayMs));
     }
     return this.patch<ItemPreparacion, CambiarEstadoItemRequest>(`preparacion/items/${itemId}/estado`, { estado });
@@ -282,6 +284,7 @@ export class ApiService {
       const actualizado: ItemPreparacion = { ...item, estado: 'ENTREGADO' };
       this.mockItems = this.mockItems.map((actual) => actual.id === itemId ? actualizado : actual);
       this.mockFechasEntrega.set(itemId, fechaEntrega);
+      this.registrarResponsableMock(itemId, 'entregadoPorNombre');
       return of(this.aItemSeguimiento(actualizado, cuentaId)).pipe(delay(this.mockDelayMs));
     }
     return this.post<ItemSeguimiento>(`items/${itemId}/entregar`, {});
@@ -294,10 +297,13 @@ export class ApiService {
       const item = this.mockItems.find((actual) => actual.id === itemId);
       const cuentaId = this.mockCuentaPorItem.get(itemId);
       if (!item || !cuentaId) return throwError(() => ({ status: 404, error: { mensaje: 'El ítem no existe.' } }));
-      if (usuario.rol === 'MOZO' && (item.estado === 'LISTO' || item.estado === 'ENTREGADO')) {
+      if (usuario.rol === 'MOZO' && item.estado === 'LISTO') {
         return throwError(() => ({ status: 403, error: { mensaje: 'No tenés permiso para realizar esta operación.' } }));
       }
       if (item.estado === 'ANULADO') return throwError(() => ({ status: 409, error: { mensaje: 'El ítem ya está anulado.' } }));
+      if (item.estado === 'ENTREGADO') {
+        return throwError(() => ({ status: 409, error: { codigo: 'RN-20', mensaje: 'Un ítem entregado no se puede anular.' } }));
+      }
       const motivoNormalizado = motivo?.trim() || null;
       const comenzado = item.fechaPreparacion !== null;
       if (comenzado && !motivoNormalizado) {
@@ -384,6 +390,11 @@ export class ApiService {
     catch { return null; }
   }
 
+  private registrarResponsableMock(itemId: number, campo: 'preparadoPorNombre' | 'listoPorNombre' | 'entregadoPorNombre'): void {
+    const actuales = this.mockResponsables.get(itemId) ?? { preparadoPorNombre: null, listoPorNombre: null, entregadoPorNombre: null };
+    this.mockResponsables.set(itemId, { ...actuales, [campo]: this.usuarioMock()?.nombre ?? null });
+  }
+
   private actualizarMesaMock(actualizada: MesaResumen): void {
     this.mockMesas = this.mockMesas.map((mesa) => mesa.id === actualizada.id ? actualizada : mesa);
   }
@@ -402,12 +413,16 @@ export class ApiService {
       destino: item.destino,
       fechaEnvio: item.fechaEnvio,
       fechaPreparacion: item.fechaPreparacion,
+      preparadoPorNombre: null,
       fechaListo: item.fechaListo,
+      listoPorNombre: null,
       fechaEntrega: this.mockFechasEntrega.get(item.id) ?? null,
+      entregadoPorNombre: null,
       fechaAnulacion: null,
       anuladoPorNombre: null,
       motivoAnulacion: null,
       merma: false,
+      ...this.mockResponsables.get(item.id),
       ...this.mockAnulaciones.get(item.id),
     };
   }

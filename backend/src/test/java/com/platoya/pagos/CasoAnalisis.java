@@ -96,7 +96,10 @@ final class CasoAnalisis {
         return linea;
     }
 
-    /** Fija el estado y las tres fechas del ítem, respetando ck_items_fechas_estado y ck_items_orden_fechas. */
+    /**
+     * Fija el estado, las tres fechas del ítem y sus usuarios (el de su sector y el mozo), respetando
+     * ck_items_fechas_estado, ck_items_orden_fechas y los CHECK de responsables de V3.
+     */
     void llevarA(Long item, EstadoItem estado) {
         if (estado == EstadoItem.ANULADO) {
             throw new IllegalArgumentException("Las anulaciones se hacen por la API.");
@@ -105,8 +108,14 @@ final class CasoAnalisis {
         OffsetDateTime listo = estado == EstadoItem.LISTO || estado == EstadoItem.ENTREGADO
                 ? base.plusMinutes(2) : null;
         OffsetDateTime entrega = estado == EstadoItem.ENTREGADO ? base.plusMinutes(3) : null;
-        jdbc.update("UPDATE items_comanda SET estado = ?, fecha_preparacion = ?, fecha_listo = ?, "
-                + "fecha_entrega = ? WHERE id = ?", estado.name(), preparacion, listo, entrega, item);
+        String sector = jdbc.queryForObject("SELECT lower(destino) FROM items_comanda WHERE id = ?", String.class,
+                item);
+        jdbc.update("UPDATE items_comanda SET estado = ?, "
+                + "fecha_preparacion = ?, preparado_por_id = (SELECT id FROM usuarios WHERE nombre_usuario = ?), "
+                + "fecha_listo = ?, listo_por_id = (SELECT id FROM usuarios WHERE nombre_usuario = ?), "
+                + "fecha_entrega = ?, entregado_por_id = (SELECT id FROM usuarios WHERE nombre_usuario = ?) "
+                + "WHERE id = ?", estado.name(), preparacion, preparacion == null ? null : sector, listo,
+                listo == null ? null : sector, entrega, entrega == null ? null : "mozo", item);
     }
 
     void limpiar() {

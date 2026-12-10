@@ -59,11 +59,23 @@ public class ItemComanda {
     @Column(name = "fecha_preparacion")
     private OffsetDateTime fechaPreparacion;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "preparado_por_id")
+    private Usuario preparadoPor;
+
     @Column(name = "fecha_listo")
     private OffsetDateTime fechaListo;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "listo_por_id")
+    private Usuario listoPor;
+
     @Column(name = "fecha_entrega")
     private OffsetDateTime fechaEntrega;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "entregado_por_id")
+    private Usuario entregadoPor;
 
     @Column(name = "fecha_anulacion")
     private OffsetDateTime fechaAnulacion;
@@ -95,33 +107,39 @@ public class ItemComanda {
         return item;
     }
 
-    public void iniciarPreparacion(OffsetDateTime fecha) {
+    public void iniciarPreparacion(Usuario responsable, OffsetDateTime fecha) {
         if (estado != EstadoItem.PENDIENTE) {
             throw new NegocioException(null, "Solo se puede comenzar un ítem pendiente.");
         }
         estado = EstadoItem.EN_PREPARACION;
         fechaPreparacion = fecha;
+        preparadoPor = responsable;
     }
 
-    public void marcarListo(OffsetDateTime fecha) {
+    public void marcarListo(Usuario responsable, OffsetDateTime fecha) {
         if (estado != EstadoItem.EN_PREPARACION) {
             throw new NegocioException(null, "Solo se puede marcar listo un ítem en preparación.");
         }
         estado = EstadoItem.LISTO;
         fechaListo = fecha;
+        listoPor = responsable;
     }
 
-    public void entregar(OffsetDateTime fecha) {
+    public void entregar(Usuario responsable, OffsetDateTime fecha) {
         if (estado != EstadoItem.LISTO) {
             throw new NegocioException(null, "Solo se puede entregar un ítem listo.");
         }
         estado = EstadoItem.ENTREGADO;
         fechaEntrega = fecha;
+        entregadoPor = responsable;
     }
 
     public void anular(Usuario responsable, String motivo, OffsetDateTime fecha) {
         if (estado == EstadoItem.ANULADO) {
             throw new NegocioException(null, "El ítem ya está anulado.");
+        }
+        if (estado == EstadoItem.ENTREGADO) {
+            throw new NegocioException("RN-20", "Un ítem entregado no se puede anular.");
         }
         // Se normaliza también acá y no solo en el DTO: un motivo en blanco violaría ck_items_motivo.
         String motivoNormalizado = motivo == null || motivo.isBlank() ? null : motivo.strip();
@@ -146,8 +164,11 @@ public class ItemComanda {
     public String getObservacion() { return observacion; }
     public EstadoItem getEstado() { return estado; }
     public OffsetDateTime getFechaPreparacion() { return fechaPreparacion; }
+    public Usuario getPreparadoPor() { return preparadoPor; }
     public OffsetDateTime getFechaListo() { return fechaListo; }
+    public Usuario getListoPor() { return listoPor; }
     public OffsetDateTime getFechaEntrega() { return fechaEntrega; }
+    public Usuario getEntregadoPor() { return entregadoPor; }
     public OffsetDateTime getFechaAnulacion() { return fechaAnulacion; }
     public Usuario getAnuladoPor() { return anuladoPor; }
     public String getMotivoAnulacion() { return motivoAnulacion; }

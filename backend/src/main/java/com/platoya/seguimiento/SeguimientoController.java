@@ -32,8 +32,8 @@ public class SeguimientoController {
 
     @PostMapping("/items/{itemId}/entregar")
     @PreAuthorize("hasRole('MOZO')")
-    public ItemSeguimientoResponse entregar(@PathVariable Long itemId) {
-        return servicio.entregar(itemId);
+    public ItemSeguimientoResponse entregar(@PathVariable Long itemId, @AuthenticationPrincipal Jwt jwt) {
+        return servicio.entregar(itemId, idActual(jwt));
     }
 
     @PostMapping("/items/{itemId}/anular")

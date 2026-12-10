@@ -2,6 +2,8 @@ package com.platoya.preparacion;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.time.OffsetDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
 
@@ -25,6 +27,9 @@ import com.jayway.jsonpath.JsonPath;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Testcontainers
 class PreparacionTest {
+
+    private static final String COCINA = "(SELECT id FROM usuarios WHERE nombre_usuario = 'cocina')";
+    private static final String MOZO = "(SELECT id FROM usuarios WHERE nombre_usuario = 'mozo')";
 
     @Container
     @ServiceConnection
@@ -73,6 +78,9 @@ class PreparacionTest {
         assertThat(listo.getStatusCode().value()).isEqualTo(200);
         assertThat(JsonPath.<String>read(listo.getBody(), "$.estado")).isEqualTo("LISTO");
         assertThat(JsonPath.<String>read(listo.getBody(), "$.fechaListo")).isNotBlank();
+        Map<String, Object> fila = responsables(datos.itemCocina());
+        assertThat(fila.get("preparado_por_id")).isEqualTo(idUsuario("cocina"));
+        assertThat(fila.get("listo_por_id")).isEqualTo(idUsuario("cocina"));
     }
 
     @Test
@@ -85,6 +93,9 @@ class PreparacionTest {
 
         assertThat(listo.getStatusCode().value()).isEqualTo(200);
         assertThat(JsonPath.<String>read(listo.getBody(), "$.estado")).isEqualTo("LISTO");
+        Map<String, Object> fila = responsables(datos.itemBarra());
+        assertThat(fila.get("preparado_por_id")).isEqualTo(idUsuario("barra"));
+        assertThat(fila.get("listo_por_id")).isEqualTo(idUsuario("barra"));
     }
 
     @Test
@@ -135,8 +146,9 @@ class PreparacionTest {
     void resumen_calculaCantidadesYPromedio() {
         Datos datos = crearComandaMixta();
         jdbc.update("UPDATE items_comanda SET estado = 'LISTO', "
-                + "fecha_preparacion = TIMESTAMPTZ '2026-12-04 12:00:00-03', "
-                + "fecha_listo = TIMESTAMPTZ '2026-12-04 12:08:00-03' WHERE id = ?", datos.itemCocina());
+                + "fecha_preparacion = TIMESTAMPTZ '2026-12-04 12:00:00-03', preparado_por_id = " + COCINA + ", "
+                + "fecha_listo = TIMESTAMPTZ '2026-12-04 12:08:00-03', listo_por_id = " + COCINA + " WHERE id = ?",
+                datos.itemCocina());
 
         ResponseEntity<String> respuesta = get("/preparacion/resumen?destino=COCINA", token("cocina"));
 
@@ -155,9 +167,10 @@ class PreparacionTest {
         assertThat(JsonPath.<List<Number>>read(get("/preparacion/items?destino=COCINA", cocina).getBody(), "$[*].id"))
                 .isEmpty();
 
-        jdbc.update("UPDATE items_comanda SET estado = 'ANULADO', fecha_preparacion = NULL, fecha_listo = NULL, "
-                + "fecha_entrega = NULL, fecha_anulacion = now(), anulado_por_id = "
-                + "(SELECT id FROM usuarios WHERE nombre_usuario = 'admin'), merma = false WHERE id = ?", datos.itemCocina());
+        jdbc.update("UPDATE items_comanda SET estado = 'ANULADO', fecha_preparacion = NULL, preparado_por_id = NULL, "
+                + "fecha_listo = NULL, listo_por_id = NULL, fecha_entrega = NULL, entregado_por_id = NULL, "
+                + "fecha_anulacion = ?, anulado_por_id = (SELECT id FROM usuarios WHERE nombre_usuario = 'admin'), "
+                + "merma = false WHERE id = ?", ahora(), datos.itemCocina());
         assertThat(JsonPath.<List<Number>>read(get("/preparacion/items?destino=COCINA", cocina).getBody(), "$[*].id"))
                 .extracting(Number::longValue).containsExactly(datos.itemCocina());
 
@@ -171,8 +184,8 @@ class PreparacionTest {
     @Test
     void cambiarEstado_itemAnuladoDevuelve409() {
         Datos datos = crearComandaMixta();
-        jdbc.update("UPDATE items_comanda SET estado = 'ANULADO', fecha_anulacion = now(), anulado_por_id = "
-                + "(SELECT id FROM usuarios WHERE nombre_usuario = 'admin') WHERE id = ?", datos.itemCocina());
+        jdbc.update("UPDATE items_comanda SET estado = 'ANULADO', fecha_anulacion = ?, anulado_por_id = "
+                + "(SELECT id FROM usuarios WHERE nombre_usuario = 'admin') WHERE id = ?", ahora(), datos.itemCocina());
 
         ResponseEntity<String> respuesta = patch(datos.itemCocina(), token("cocina"), "EN_PREPARACION");
 
@@ -227,9 +240,23 @@ class PreparacionTest {
 
     private void entregarPorSql(Long itemId, int minutos) {
         jdbc.update("UPDATE items_comanda SET estado = 'ENTREGADO', "
-                + "fecha_preparacion = TIMESTAMPTZ '2026-12-04 12:00:00-03', "
+                + "fecha_preparacion = TIMESTAMPTZ '2026-12-04 12:00:00-03', preparado_por_id = " + COCINA + ", "
                 + "fecha_listo = TIMESTAMPTZ '2026-12-04 12:00:00-03' + (? * interval '1 minute'), "
-                + "fecha_entrega = TIMESTAMPTZ '2026-12-04 12:20:00-03' WHERE id = ?", minutos, itemId);
+                + "listo_por_id = " + COCINA + ", "
+                + "fecha_entrega = TIMESTAMPTZ '2026-12-04 12:20:00-03', entregado_por_id = " + MOZO
+                + " WHERE id = ?", minutos, itemId);
+    }
+
+    private static OffsetDateTime ahora() {
+        return OffsetDateTime.now().truncatedTo(ChronoUnit.MICROS);
+    }
+
+    private Map<String, Object> responsables(Long itemId) {
+        return jdbc.queryForMap("SELECT preparado_por_id, listo_por_id FROM items_comanda WHERE id = ?", itemId);
+    }
+
+    private Long idUsuario(String usuario) {
+        return jdbc.queryForObject("SELECT id FROM usuarios WHERE nombre_usuario = ?", Long.class, usuario);
     }
 
     private ResponseEntity<String> patch(Long id, String token, String estado) {

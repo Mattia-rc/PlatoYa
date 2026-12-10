@@ -40,6 +40,9 @@ import com.platoya.common.error.GlobalExceptionHandler;
 @Testcontainers
 class AnulacionTest {
 
+    private static final String COCINA = "(SELECT id FROM usuarios WHERE nombre_usuario = 'cocina')";
+    private static final String MOZO = "(SELECT id FROM usuarios WHERE nombre_usuario = 'mozo')";
+
     @Container @ServiceConnection
     static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:16");
 
@@ -108,7 +111,7 @@ class AnulacionTest {
     }
 
     @ParameterizedTest
-    @EnumSource(value = EstadoItem.class, names = {"EN_PREPARACION", "LISTO", "ENTREGADO"})
+    @EnumSource(value = EstadoItem.class, names = {"EN_PREPARACION", "LISTO"})
     void anular_adminComenzadoConMotivoRegistraMermaYConservaFechas(EstadoItem estado) {
         Datos datos = crearCuentaConPapas();
         llevarA(datos.item(), estado);
@@ -181,8 +184,7 @@ class AnulacionTest {
         return Stream.of(
                 Arguments.of(EstadoItem.EN_PREPARACION, "mozo", "{}"),
                 Arguments.of(EstadoItem.EN_PREPARACION, "mozo", "{\"motivo\": \"   \"}"),
-                Arguments.of(EstadoItem.LISTO, "admin", "{}"),
-                Arguments.of(EstadoItem.ENTREGADO, "admin", "{}"));
+                Arguments.of(EstadoItem.LISTO, "admin", "{}"));
     }
 
     @ParameterizedTest
@@ -216,11 +218,10 @@ class AnulacionTest {
         assertThat(fila(datos.item())).isEqualTo(antes);
     }
 
-    @ParameterizedTest
-    @EnumSource(value = EstadoItem.class, names = {"LISTO", "ENTREGADO"})
-    void anular_mozoListoOEntregadoDevuelve403(EstadoItem estado) {
+    @Test
+    void anular_mozoListoDevuelve403() {
         Datos datos = crearCuentaConPapas();
-        llevarA(datos.item(), estado);
+        llevarA(datos.item(), EstadoItem.LISTO);
         Map<String, Object> antes = fila(datos.item());
 
         ResponseEntity<String> respuesta = anular(datos.item(), token("mozo"), "{\"motivo\": \"cliente desiste\"}");
@@ -229,6 +230,27 @@ class AnulacionTest {
         assertThat(JsonPath.<String>read(respuesta.getBody(), "$.mensaje"))
                 .isEqualTo(GlobalExceptionHandler.MENSAJE_SIN_PERMISO);
         assertThat(fila(datos.item())).isEqualTo(antes);
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "admin | {\"motivo\": \"Reclamo del cliente\"}",
+            "admin | {}",
+            "mozo  | {}"})
+    void anular_entregadoDevuelve409RN20(String usuario, String body) {
+        Datos datos = crearCuentaConPapas();
+        llevarA(datos.item(), EstadoItem.ENTREGADO);
+        Map<String, Object> antes = fila(datos.item());
+
+        ResponseEntity<String> respuesta = anular(datos.item(), token(usuario), body);
+
+        assertThat(respuesta.getStatusCode().value()).isEqualTo(409);
+        assertThat(JsonPath.<String>read(respuesta.getBody(), "$.codigo")).isEqualTo("RN-20");
+        assertThat(JsonPath.<String>read(respuesta.getBody(), "$.mensaje"))
+                .isEqualTo("Un ítem entregado no se puede anular.");
+        assertThat(fila(datos.item())).isEqualTo(antes);
+        assertThat(antes.get("estado")).isEqualTo("ENTREGADO");
+        assertThat(antes.get("merma")).isEqualTo(false);
     }
 
     @Test
@@ -287,6 +309,23 @@ class AnulacionTest {
     }
 
     @Test
+    void anular_conservaLosResponsablesPrevios() {
+        Datos datos = crearCuentaConPapas();
+        assertThat(exchange("/preparacion/items/" + datos.item() + "/estado", HttpMethod.PATCH, token("cocina"),
+                Map.of("estado", "EN_PREPARACION")).getStatusCode().value()).isEqualTo(200);
+
+        ResponseEntity<String> respuesta = anular(datos.item(), token("mozo"),
+                "{\"motivo\": \"El cliente cambió el pedido\"}");
+
+        assertThat(respuesta.getStatusCode().value()).isEqualTo(200);
+        assertThat(JsonPath.<String>read(respuesta.getBody(), "$.estado")).isEqualTo("ANULADO");
+        assertThat(JsonPath.<Boolean>read(respuesta.getBody(), "$.merma")).isTrue();
+        assertThat(JsonPath.<String>read(respuesta.getBody(), "$.preparadoPorNombre")).isEqualTo("Carla Cocina");
+        assertThat(JsonPath.<String>read(respuesta.getBody(), "$.anuladoPorNombre")).isEqualTo("Martín Mozo");
+        assertThat(fila(datos.item()).get("preparado_por_id")).isEqualTo(idUsuario("cocina"));
+    }
+
+    @Test
     void listar_muestraTrazabilidadDeLaAnulacion() {
         Datos datos = crearCuentaConPapas();
         llevarA(datos.item(), EstadoItem.EN_PREPARACION);
@@ -310,18 +349,22 @@ class AnulacionTest {
         OffsetDateTime entrega = base.plusMinutes(3);
         switch (estado) {
             case EN_PREPARACION -> jdbc.update("UPDATE items_comanda SET estado = 'EN_PREPARACION', "
-                    + "fecha_preparacion = ? WHERE id = ?", preparacion, item);
+                    + "fecha_preparacion = ?, preparado_por_id = " + COCINA + " WHERE id = ?", preparacion, item);
             case LISTO -> jdbc.update("UPDATE items_comanda SET estado = 'LISTO', fecha_preparacion = ?, "
-                    + "fecha_listo = ? WHERE id = ?", preparacion, listo, item);
+                    + "preparado_por_id = " + COCINA + ", fecha_listo = ?, listo_por_id = " + COCINA
+                    + " WHERE id = ?", preparacion, listo, item);
             case ENTREGADO -> jdbc.update("UPDATE items_comanda SET estado = 'ENTREGADO', fecha_preparacion = ?, "
-                    + "fecha_listo = ?, fecha_entrega = ? WHERE id = ?", preparacion, listo, entrega, item);
+                    + "preparado_por_id = " + COCINA + ", fecha_listo = ?, listo_por_id = " + COCINA
+                    + ", fecha_entrega = ?, entregado_por_id = " + MOZO + " WHERE id = ?",
+                    preparacion, listo, entrega, item);
             default -> throw new IllegalArgumentException(estado.name());
         }
     }
 
     private Map<String, Object> fila(Long item) {
-        return jdbc.queryForMap("SELECT estado, fecha_preparacion, fecha_listo, fecha_entrega, fecha_anulacion, "
-                + "anulado_por_id, motivo_anulacion, merma FROM items_comanda WHERE id = ?", item);
+        return jdbc.queryForMap("SELECT estado, fecha_preparacion, preparado_por_id, fecha_listo, listo_por_id, "
+                + "fecha_entrega, entregado_por_id, fecha_anulacion, anulado_por_id, motivo_anulacion, merma "
+                + "FROM items_comanda WHERE id = ?", item);
     }
 
     private static OffsetDateTime instante(Object valor) {

@@ -42,6 +42,8 @@ class AnulacionConcurrenciaTest {
 
     private static final String BLOQUEAR_ITEM = "SELECT id FROM items_comanda WHERE id = ? FOR UPDATE";
     private static final String BLOQUEAR_CUENTA = "SELECT id FROM cuentas WHERE id = ? FOR UPDATE";
+    private static final String COCINA = "(SELECT id FROM usuarios WHERE nombre_usuario = 'cocina')";
+    private static final String MOZO = "(SELECT id FROM usuarios WHERE nombre_usuario = 'mozo')";
 
     @Container @ServiceConnection
     static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:16");
@@ -106,11 +108,11 @@ class AnulacionConcurrenciaTest {
                 () -> exchange("/preparacion/items/" + datos.item() + "/estado", HttpMethod.PATCH, cocina,
                         Map.of("estado", "EN_PREPARACION")));
 
-        assertThat(r.anular()).isEqualTo(200);
-        assertThat(r.otra()).isEqualTo(anularPrimero ? 409 : 200);
+        assertThat(r.anular().getStatusCode().value()).isEqualTo(200);
+        assertThat(r.otra().getStatusCode().value()).isEqualTo(anularPrimero ? 409 : 200);
         Map<String, Object> fila = fila(datos.item());
         assertThat(fila.get("estado")).isEqualTo("ANULADO");
-        if (r.otra() == 200) {
+        if (r.otra().getStatusCode().value() == 200) {
             assertThat(fila.get("fecha_preparacion")).isNotNull();
             assertThat(fila.get("merma")).isEqualTo(true);
             assertThat(comparar(datos.item(), "fecha_anulacion >= fecha_preparacion")).isTrue();
@@ -122,9 +124,10 @@ class AnulacionConcurrenciaTest {
 
     @ParameterizedTest(name = "anular primero: {0}")
     @ValueSource(booleans = {true, false})
-    void anular_simultaneoConEntregarQuedaAnuladoConMerma(boolean anularPrimero) throws Exception {
+    void anular_simultaneoConEntregar(boolean anularPrimero) throws Exception {
         Datos datos = crearCuentaConPapas();
-        jdbc.update("UPDATE items_comanda SET estado = 'LISTO', fecha_preparacion = ?, fecha_listo = ? WHERE id = ?",
+        jdbc.update("UPDATE items_comanda SET estado = 'LISTO', fecha_preparacion = ?, preparado_por_id = " + COCINA
+                + ", fecha_listo = ?, listo_por_id = " + COCINA + " WHERE id = ?",
                 base.plusMinutes(1), base.plusMinutes(2), datos.item());
         String admin = token("admin");
         String mozo = token("mozo");
@@ -133,25 +136,40 @@ class AnulacionConcurrenciaTest {
                 () -> anular(datos.item(), admin, "{\"motivo\": \"plato devuelto\"}"),
                 () -> exchange("/items/" + datos.item() + "/entregar", HttpMethod.POST, mozo, Map.of()));
 
-        assertThat(r.anular()).isEqualTo(200);
-        assertThat(r.otra()).isEqualTo(anularPrimero ? 409 : 200);
         Map<String, Object> fila = fila(datos.item());
-        assertThat(fila.get("estado")).isEqualTo("ANULADO");
-        assertThat(fila.get("merma")).isEqualTo(true);
         assertThat(fila.get("fecha_listo")).isNotNull();
-        if (r.otra() == 200) {
-            assertThat(fila.get("fecha_entrega")).isNotNull();
-            assertThat(comparar(datos.item(), "fecha_anulacion >= fecha_entrega")).isTrue();
-        } else {
+        if (anularPrimero) {
+            assertThat(r.anular().getStatusCode().value()).isEqualTo(200);
+            assert409(r.otra(), null, "Solo se puede entregar un ítem listo.");
+            assertThat(fila.get("estado")).isEqualTo("ANULADO");
+            assertThat(fila.get("merma")).isEqualTo(true);
             assertThat(fila.get("fecha_entrega")).isNull();
+        } else {
+            assertThat(r.otra().getStatusCode().value()).isEqualTo(200);
+            assert409(r.anular(), "RN-20", "Un ítem entregado no se puede anular.");
+            assertThat(fila.get("estado")).isEqualTo("ENTREGADO");
+            assertThat(fila.get("merma")).isEqualTo(false);
+            assertThat(fila.get("fecha_entrega")).isNotNull();
+            assertThat(fila.get("entregado_por_id")).isEqualTo(idUsuario("mozo"));
         }
+    }
+
+    private static void assert409(ResponseEntity<String> respuesta, String codigo, String mensaje) {
+        assertThat(respuesta.getStatusCode().value()).isEqualTo(409);
+        if (codigo == null) {
+            assertThat(respuesta.getBody()).doesNotContain("\"codigo\"");
+        } else {
+            assertThat(JsonPath.<String>read(respuesta.getBody(), "$.codigo")).isEqualTo(codigo);
+        }
+        assertThat(JsonPath.<String>read(respuesta.getBody(), "$.mensaje")).isEqualTo(mensaje);
     }
 
     @Test
     void anular_esperaLaCuentaYRechazaSiQuedoPagada() throws Exception {
         Datos datos = crearCuentaConPapas();
-        jdbc.update("UPDATE items_comanda SET estado = 'ENTREGADO', fecha_preparacion = ?, fecha_listo = ?, "
-                + "fecha_entrega = ? WHERE id = ?", base.plusMinutes(1), base.plusMinutes(2), base.plusMinutes(3),
+        jdbc.update("UPDATE items_comanda SET estado = 'ENTREGADO', fecha_preparacion = ?, preparado_por_id = "
+                + COCINA + ", fecha_listo = ?, listo_por_id = " + COCINA + ", fecha_entrega = ?, entregado_por_id = "
+                + MOZO + " WHERE id = ?", base.plusMinutes(1), base.plusMinutes(2), base.plusMinutes(3),
                 datos.item());
         String admin = token("admin");
 
@@ -193,8 +211,8 @@ class AnulacionConcurrenciaTest {
             Future<ResponseEntity<String>> segunda = hilos.submit(anularPrimero ? otra : anulacion);
             assertThat(esperarSesionesBloqueadas(2)).isTrue();
             bloqueo.commit();
-            int deLaPrimera = primera.get(10, TimeUnit.SECONDS).getStatusCode().value();
-            int deLaSegunda = segunda.get(10, TimeUnit.SECONDS).getStatusCode().value();
+            ResponseEntity<String> deLaPrimera = primera.get(10, TimeUnit.SECONDS);
+            ResponseEntity<String> deLaSegunda = segunda.get(10, TimeUnit.SECONDS);
             return anularPrimero ? new Resultados(deLaPrimera, deLaSegunda) : new Resultados(deLaSegunda, deLaPrimera);
         } finally {
             hilos.shutdownNow();
@@ -224,7 +242,7 @@ class AnulacionConcurrenciaTest {
 
     private Map<String, Object> fila(Long item) {
         return jdbc.queryForMap("SELECT estado, fecha_preparacion, fecha_listo, fecha_entrega, fecha_anulacion, "
-                + "anulado_por_id, merma FROM items_comanda WHERE id = ?", item);
+                + "entregado_por_id, anulado_por_id, merma FROM items_comanda WHERE id = ?", item);
     }
 
     private boolean comparar(Long item, String condicion) {
@@ -268,5 +286,5 @@ class AnulacionConcurrenciaTest {
 
     private record Datos(Long cuenta, Long item) {}
 
-    private record Resultados(int anular, int otra) {}
+    private record Resultados(ResponseEntity<String> anular, ResponseEntity<String> otra) {}
 }

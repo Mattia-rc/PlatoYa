@@ -189,9 +189,11 @@ class CuentasTest {
         List<Long> items = enviarComanda(cuenta, "Gaseosa", "Porción de papas");
         enviar(post("/items/" + items.get(1) + "/anular"), token("mozo"), Map.of()).andExpect(status().isOk());
         OffsetDateTime base = OffsetDateTime.now().truncatedTo(ChronoUnit.MICROS).minusMinutes(10);
-        jdbc.update("UPDATE items_comanda SET estado='ENTREGADO', fecha_preparacion=?, fecha_listo=?, "
-                + "fecha_entrega=? WHERE id=?", base.plusMinutes(1), base.plusMinutes(2), base.plusMinutes(3),
-                items.get(0));
+        jdbc.update("UPDATE items_comanda SET estado='ENTREGADO', "
+                + "fecha_preparacion=?, preparado_por_id=(SELECT id FROM usuarios WHERE nombre_usuario='barra'), "
+                + "fecha_listo=?, listo_por_id=(SELECT id FROM usuarios WHERE nombre_usuario='barra'), "
+                + "fecha_entrega=?, entregado_por_id=(SELECT id FROM usuarios WHERE nombre_usuario='mozo') WHERE id=?",
+                base.plusMinutes(1), base.plusMinutes(2), base.plusMinutes(3), items.get(0));
         Map<String, Object> antes = jdbc.queryForMap("SELECT * FROM cuentas WHERE id=?", cuenta);
 
         enviar(post("/cuentas/" + cuenta + "/anular"), token("admin"), Map.of("motivo", "error"))

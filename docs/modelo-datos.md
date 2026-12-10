@@ -98,8 +98,11 @@ erDiagram
         varchar observacion
         varchar estado
         timestamptz fecha_preparacion
+        bigint preparado_por_id FK
         timestamptz fecha_listo
+        bigint listo_por_id FK
         timestamptz fecha_entrega
+        bigint entregado_por_id FK
         timestamptz fecha_anulacion
         bigint anulado_por_id FK
         varchar motivo_anulacion
@@ -232,8 +235,11 @@ La comanda no guarda un estado propio: se obtiene de sus ítems.
 | observacion | VARCHAR(255) | Opcional. Ejemplo: "sin cebolla". |
 | estado | VARCHAR(15) | PENDIENTE, EN_PREPARACION, LISTO, ENTREGADO o ANULADO. |
 | fecha_preparacion | TIMESTAMPTZ | Opcional. |
+| preparado_por_id | BIGINT | Opcional. FK a usuarios.id. Quién pasó el ítem a EN_PREPARACION; se carga junto con fecha_preparacion. |
 | fecha_listo | TIMESTAMPTZ | Opcional. |
+| listo_por_id | BIGINT | Opcional. FK a usuarios.id. Quién lo pasó a LISTO; se carga junto con fecha_listo. |
 | fecha_entrega | TIMESTAMPTZ | Opcional. |
+| entregado_por_id | BIGINT | Opcional. FK a usuarios.id. Quién lo entregó; se carga junto con fecha_entrega. |
 | fecha_anulacion | TIMESTAMPTZ | Opcional. |
 | anulado_por_id | BIGINT | Opcional. FK a usuarios.id. |
 | motivo_anulacion | VARCHAR(255) | Opcional; obligatorio si la preparación ya comenzó. |
@@ -333,6 +339,7 @@ Los índices podrán ajustarse durante el desarrollo según las consultas reales
 - Fecha y autor obligatorios cuando un ítem está ANULADO.
 - Motivo obligatorio cuando la anulación ocurre tras iniciar la preparación.
 - Conservación de las fechas previas de preparación, listo y entrega.
+- Usuario responsable junto con la fecha de cada transición (V3).
 
 ### 7.2 Reglas que requerirán validación transaccional en el backend
 
@@ -365,7 +372,8 @@ Anulaciones, según el README:
 
 - PENDIENTE: puede anular el mozo.
 - EN_PREPARACION: puede anular el mozo con motivo; se registra merma.
-- LISTO o ENTREGADO: solo puede anular ADMIN, con motivo y merma.
+- LISTO: solo puede anular ADMIN, con motivo y merma.
+- ENTREGADO: no se anula.
 - ANULADO: estado final; no se elimina el registro ni se cobra.
 - Ninguna anulación puede modificar una cuenta ya pagada.
 
