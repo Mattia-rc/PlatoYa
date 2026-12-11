@@ -1,6 +1,6 @@
 # Módulos funcionales — PlatoYa
 
-**Entrega:** Segunda entrega — Diseño y módulos  
+**Origen:** Segunda entrega — Diseño y módulos; actualizado al cierre del MVP.  
 **Estado:** Módulos M01 a M10 implementados; M11 a M13 permanecen como mejoras P2.
 
 - **Implementado:** M01 a M10 y los ajustes de trazabilidad de PYA-015.

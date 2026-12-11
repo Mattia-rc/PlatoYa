@@ -33,7 +33,7 @@ organizada en Angular 20, Spring Boot 3.5 y PostgreSQL 16.
 | [Validación del MVP](docs/validacion-mvp.md) | Tests, Docker, recorrido de punta a punta y registro de uso de IA. |
 | [Frontend](frontend/README.md) | Aplicación Angular, pantallas, rutas, mocks y comandos. |
 | [Backend](backend/README.md) | API Spring Boot, configuración, módulos y pruebas. |
-| [Base de datos](database/README.md) | Alcance del esquema y evolución prevista. |
+| [Base de datos](database/README.md) | Alcance del esquema, migraciones Flyway y evolución. |
 
 ## Inicio rápido
 
@@ -427,10 +427,9 @@ Escala: *Nulo · Básico (cursada) · Intermedio (proyecto propio) · Avanzado (
 
 ## 🧱 8. Prueba vertical sencilla
 
-> **Etapa posterior:** este apartado describe una prueba planificada.
-> No forma parte de la implementación de esta entrega.
-> Se comenzará después de la aprobación de la etapa de análisis y diseño,
-> conforme a la consigna de la segunda entrega.
+> **Completada:** esta prueba se planificó en la segunda entrega y se implementó como primer
+> paso del MVP. Quedó marcada con el tag `v0.1-prueba-vertical`. Se conserva como registro de los
+> criterios con los que se validó la arquitectura.
 
 El primer objetivo técnico es un recorrido de punta a punta, mínimo pero funcionando:
 
@@ -441,7 +440,7 @@ El primer objetivo técnico es un recorrido de punta a punta, mínimo pero funci
 2. El mozo carga un producto de cocina (con cantidad y observación) y envía la comanda.
 3. Un usuario `COCINA` ve la comanda en su pantalla, con la mesa, la hora de envío y la observación.
 4. Cocina cambia el ítem a `EN_PREPARACION` y luego a `LISTO`.
-5. Sin recargar manualmente, la pantalla del mozo consulta los estados cada 5 segundos mediante polling. Se verificará el tiempo efectivo de actualización durante las pruebas.
+5. Sin recargar manualmente, la pantalla del mozo consulta los estados cada 5 segundos mediante polling.
 6. Todo corre con `docker-compose up`, con datos de prueba cargados por Flyway (mesas, productos y usuarios).
 
 ---
