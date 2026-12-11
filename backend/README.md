@@ -91,7 +91,7 @@ Todos los errores responden con el formato que usa el front (`ApiError`):
 mvn test
 ```
 
-Necesita Docker corriendo: `MigracionesTest`, `auth.AutenticacionTest` y `usuarios.UsuariosTest` levantan cada uno su PostgreSQL 16 con Testcontainers.
+Necesita Docker corriendo: las pruebas de integración y concurrencia levantan PostgreSQL 16 con Testcontainers.
 
 | Test | Qué cubre |
 |---|---|
@@ -108,7 +108,7 @@ Necesita Docker corriendo: `MigracionesTest`, `auth.AutenticacionTest` y `usuari
 | `comandas.ItemComandaTest` | Dominio del ítem: cada transición guarda su responsable y su fecha (RN-16); anulación de un pendiente con y sin motivo, motivo obligatorio con la preparación comenzada (RN-17), merma conservando fechas y responsables, ítem entregado (RN-20) y ya anulado. |
 | `preparacion.PreparacionTest` | Listado y KPIs por sector, transiciones PENDIENTE → EN_PREPARACION → LISTO con sus fechas y el usuario de cocina o barra que las hizo (RN-16), permisos, orden, estados finales y promedio histórico. |
 | `preparacion.PreparacionConcurrenciaTest` | Dos cambios simultáneos sobre un ítem no se pisan: uno actualiza y el otro responde 409. |
-| `seguimiento.SeguimientoTest` | Historial completo de una cuenta, orden por comanda, responsables de cada transición (`preparadoPorNombre`, `listoPorNombre`, `entregadoPorNombre`, RN-16), entrega LISTO → ENTREGADO con fecha y mozo, estados inválidos, cuenta cerrada y permisos de MOZO. |
+| `seguimiento.SeguimientoTest` | Historial completo de una cuenta, orden por comanda, responsables de cada transición (`preparadoPorNombre`, `listoPorNombre`, `entregadoPorNombre`, RN-16), entrega LISTO → ENTREGADO con fecha y mozo, estados inválidos y permisos de MOZO. |
 | `seguimiento.SeguimientoConcurrenciaTest` | Dos entregas simultáneas sobre un ítem listo producen una respuesta 200 y una 409, sin duplicar la transición. |
 | `seguimiento.AnulacionTest` | Anulación de ítems: MOZO sobre pendiente y en preparación (RN-18, RN-19), ADMIN sobre listo con merma (RN-20), motivo obligatorio (RN-17), 403 al MOZO sobre listo, 409 `RN-20` sobre un ítem entregado para cualquier rol, ítem ya anulado, cuenta pagada, conservación de fechas y responsables previos, body inválido, 404 y permisos. |
 | `seguimiento.AnulacionConcurrenciaTest` | Anulación simultánea con otra anulación, con comenzar la preparación y con la entrega (en los dos órdenes: con la entrega primero responde 409 `RN-20`), y espera de la cuenta bloqueada hasta rechazar si quedó pagada. |
@@ -124,16 +124,21 @@ Necesita Docker corriendo: `MigracionesTest`, `auth.AutenticacionTest` y `usuari
 ```text
 src/main/java/com/platoya/
 ├── PlatoYaApplication.java
-├── auth/        SecurityConfig, JwtConfig, AuthController, AuthService, LoginRequest, LoginResponse,
-│                UsuarioSesion, CredencialesInvalidasException
-├── usuarios/    Usuario, Rol, UsuarioRepository, UsuarioController, UsuarioService, UsuarioAltaRequest,
-│                UsuarioModificacionRequest, UsuarioResponse
-└── common/
-    ├── error/   ErrorResponse, NegocioException, RecursoNoEncontradoException, GlobalExceptionHandler
-    └── config/  CorsConfig
+├── auth/          autenticación JWT y autorización
+├── usuarios/      ABM de usuarios y roles
+├── mesas/         administración de mesas
+├── catalogo/      categorías, productos y destinos
+├── cuentas/       atención de mesas y ciclo de la cuenta
+├── comandas/      envío de comandas e ítems
+├── preparacion/   colas de cocina y barra
+├── seguimiento/  entrega, anulación y trazabilidad
+├── pagos/         consumo histórico y registro del pago
+└── common/        configuración y manejo uniforme de errores
 ```
 
-Cada módulo funcional (M01 a M10) agrega su paquete con su HU: controladores, DTO, servicios, entidades y repositorios. Los endpoints nuevos requieren token por defecto y cada módulo agrega su `@PreAuthorize` por rol.
+Los módulos M01 a M10 están implementados. Todos los endpoints, salvo el login, requieren JWT y
+validan el rol en el backend mediante Spring Security. Los servicios concentran reglas y
+transacciones; los repositorios JPA acceden al esquema versionado por Flyway.
 
 ## Documentación relacionada
 

@@ -1,8 +1,15 @@
 # Diseño de base de datos — PlatoYa
 
-**Entrega:** Segunda entrega — Diseño y módulos  
+**Origen:** Segunda entrega — Diseño y módulos; actualizado al cierre del MVP.  
 **Motor seleccionado:** PostgreSQL  
-**Estado:** Propuesta de diseño pendiente de aprobación del tutor.
+**Estado:** Modelo implementado mediante Flyway y validado con PostgreSQL 16.
+
+- **Implementado:** entidades del MVP, restricciones, trazabilidad de estados y migraciones V1 a V3.
+- **Pendiente:** contrastar las decisiones del prototipo con un establecimiento real.
+- **Fuera de alcance:** stock, pagos parciales, división de cuenta y facturación fiscal.
+
+`database/esquema.sql` conserva el diseño histórico de la segunda entrega. El esquema vigente y
+ejecutable lo define la secuencia de migraciones Flyway del backend.
 
 ## 1. Alcance
 
@@ -327,7 +334,7 @@ Los índices podrán ajustarse durante el desarrollo según las consultas reales
 
 ## 7. Integridad y reglas del modelo
 
-### 7.1 Restricciones previstas en la base de datos
+### 7.1 Restricciones en la base de datos
 
 - PK para identificar cada registro.
 - FK para mantener las referencias entre tablas.
@@ -341,9 +348,9 @@ Los índices podrán ajustarse durante el desarrollo según las consultas reales
 - Conservación de las fechas previas de preparación, listo y entrega.
 - Usuario responsable junto con la fecha de cada transición (V3).
 
-### 7.2 Reglas que requerirán validación transaccional en el backend
+### 7.2 Reglas validadas transaccionalmente en el backend
 
-Se documentan para la etapa posterior; no se implementan en esta entrega.
+Estas reglas no se resuelven solo con el SQL; las aplican los servicios del backend.
 
 - Verificar los permisos de cada rol.
 - Crear una comanda y sus ítems en una misma transacción.
@@ -394,15 +401,16 @@ no anulados de todas las comandas de la cuenta.
 No se guarda un total independiente en cuentas para evitar duplicarlo.
 El pago conserva el importe registrado al cerrar la cuenta.
 
-## 9. Decisiones pendientes de validación
-    
-Antes de implementar, se deben confirmar con el tutor y el relevamiento:
+## 9. Decisiones del prototipo pendientes de validación
+
+El MVP implementa las siguientes decisiones, que todavía deben contrastarse
+con el relevamiento de un establecimiento real:
 
 - La anulación de productos en preparación por parte del mozo y su no cobro.
 - El tratamiento de una línea con varias unidades como una unidad de estado.
-- La anulación de una cuenta completa: se propone permitirla únicamente
-  si no tiene consumos cobrables y no registra pagos.
-- El cierre de cuentas con total cero: se propone anularlas con motivo,
+- La anulación de una cuenta completa, permitida únicamente si no tiene
+  consumos sin anular.
+- El cierre de cuentas con total cero mediante su anulación con motivo,
   sin generar un pago ficticio.
 
 Estas decisiones completan puntos abiertos del modelo y no se presentan
